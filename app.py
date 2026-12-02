@@ -1061,6 +1061,105 @@ fig_smart_pie.update_layout(
 )
 st.plotly_chart(fig_smart_pie, use_container_width=True)
 
+# --- GRÁFICA DE BARRAS APILADAS: NIVELES SMART POR REPRESENTANTE ---
+if col_rep and col_rep in df_obj_eval.columns:
+    _df_rep_smart = df_obj_eval.copy()
+    _df_rep_smart["_Rep_Smart_Bar"] = _df_rep_smart[col_rep].fillna("Sin Representante").astype(str).str.strip()
+    _df_rep_smart = _df_rep_smart[_df_rep_smart["_Rep_Smart_Bar"] != ""]
+
+    orden_niveles_smart = [
+        "5 Puntos: Excelente (SMART)",
+        "3-4 Puntos: Aceptable",
+        "0-2 Puntos: Bajo",
+        "No Definido / Vacío",
+    ]
+
+    df_smart_rep_grp = (
+        _df_rep_smart.groupby(["_Rep_Smart_Bar", "Smart_Nivel"], as_index=False)
+        .size()
+        .rename(columns={"size": "Total"})
+    )
+    df_smart_rep_tot = (
+        df_smart_rep_grp.groupby("_Rep_Smart_Bar", as_index=False)["Total"]
+        .sum()
+        .rename(columns={"Total": "Total_Rep"})
+    )
+    df_smart_rep_grp = pd.merge(df_smart_rep_grp, df_smart_rep_tot, on="_Rep_Smart_Bar")
+    df_smart_rep_grp["Porcentaje"] = (
+        df_smart_rep_grp["Total"] / df_smart_rep_grp["Total_Rep"] * 100
+    ).round(1)
+    df_smart_rep_grp["Texto_Barra"] = df_smart_rep_grp.apply(
+        lambda r: f"{r['Total']} ({r['Porcentaje']}%)" if r["Porcentaje"] >= 5.0 else "",
+        axis=1,
+    )
+
+    # Ordenar representantes de mayor a menor porcentaje de Excelente (SMART) y luego Aceptable
+    _piv_ord = pd.crosstab(_df_rep_smart["_Rep_Smart_Bar"], _df_rep_smart["Smart_Nivel"], normalize="index") * 100
+    for _niv in orden_niveles_smart:
+        if _niv not in _piv_ord.columns:
+            _piv_ord[_niv] = 0.0
+    _piv_ord = _piv_ord.sort_values(
+        by=["5 Puntos: Excelente (SMART)", "3-4 Puntos: Aceptable"],
+        ascending=[True, True],
+    )
+    orden_reps_smart = _piv_ord.index.tolist()
+
+    n_reps_smart = len(orden_reps_smart)
+    fig_smart_rep = px.bar(
+        df_smart_rep_grp,
+        x="Porcentaje",
+        y="_Rep_Smart_Bar",
+        color="Smart_Nivel",
+        barmode="stack",
+        text="Texto_Barra",
+        template="plotly_dark",
+        title="<b>Niveles SMART en Objetivos (%) por Representante</b>",
+        color_discrete_map=color_map_smart,
+        category_orders={
+            "Smart_Nivel": orden_niveles_smart,
+            "_Rep_Smart_Bar": orden_reps_smart,
+        },
+        orientation="h",
+        custom_data=["Total", "Total_Rep"],
+    )
+    fig_smart_rep.update_traces(
+        textposition="inside",
+        insidetextanchor="middle",
+        textfont=dict(size=12, color="#0E1118", family="Segoe UI, Arial, sans-serif"),
+        hovertemplate=(
+            "<b>%{y}</b><br>"
+            "Nivel: %{fullData.name}<br>"
+            "Visitas: %{customdata[0]:,} de %{customdata[1]:,} (%{x:.1f}%)<extra></extra>"
+        ),
+    )
+    fig_smart_rep.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        height=max(550, n_reps_smart * 32),
+        title=dict(
+            text="<b>Niveles SMART en Objetivos (%) por Representante</b>",
+            y=0.98,
+            yanchor="top",
+            x=0.0,
+            xanchor="left",
+        ),
+        xaxis=dict(title="Porcentaje de Visitas Únicas (%)", range=[0, 100]),
+        yaxis=dict(title="Representante", dtick=1, tickfont=dict(size=12, color="white")),
+        legend=dict(
+            title=dict(text=""),
+            orientation="h",
+            yanchor="bottom",
+            y=1.04,
+            xanchor="left",
+            x=0.0,
+            traceorder="normal",
+            font=dict(color="#E5E7EB", size=12),
+        ),
+        font=dict(color="white"),
+        margin=dict(t=125, b=50, l=220, r=25),
+    )
+    st.plotly_chart(fig_smart_rep, use_container_width=True, key="chart_2_smart_por_representante")
+
 with st.expander("Ver detalle completo de auditoría de objetivos SMART (por Visita Única) con filtros de nivel y representante"):
     st.caption("Filtra el detalle de visitas únicas según el nivel SMART o el representante de interés.")
 
@@ -2930,6 +3029,7 @@ _figuras_reporte = [
         ("1. Diagnóstico Global Metodológico (General)", "fig_metodo_dona"),
         ("1. Adopción de Técnica de Ventas por Representante", "fig_metodo"),
         ("2. Distribución Global de Niveles SMART", "fig_smart_pie"),
+        ("2. Niveles SMART en Objetivos (%) por Representante", "fig_smart_rep"),
         ("2.1. Índice de Copy-Paste en Objetivos (%) por Representante", "fig_bar_copia"),
         ("3.1. Impactos por Producto", "fig_pie_prod"),
         ("3.2. Porcentaje de Uso de Ayudas Visuales por Línea (%)", "fig_av_linea"),
