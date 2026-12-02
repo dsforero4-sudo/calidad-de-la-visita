@@ -1915,15 +1915,23 @@ if col_impacto and col_impacto in df_visitas.columns:
                         return 'Alto'
                     elif v in ['medio']:
                         return 'Medio'
-                    else:
+                    elif v in ['bajo']:
                         return 'Bajo'
+                    elif 'institucional' in v:
+                        return 'Institucional'
+                    else:
+                        return 'Sin Categoría'
 
                 df_panel_clean['Adopcion_Clean'] = df_panel_clean[col_adop].apply(limpiar_adopcion)
 
-                df_adop_counts = df_panel_clean['Adopcion_Clean'].value_counts().reset_index()
+                orden_categorias = ['Alto', 'Medio', 'Bajo', 'Institucional', 'Sin Categoría']
+                df_adop_counts = (
+                    df_panel_clean['Adopcion_Clean']
+                    .value_counts()
+                    .reindex(orden_categorias, fill_value=0)
+                    .reset_index()
+                )
                 df_adop_counts.columns = ['Nivel_Adopcion', 'Total']
-
-                orden_categorias = ['Alto', 'Medio', 'Bajo']
                 df_adop_counts['Nivel_Adopcion'] = pd.Categorical(df_adop_counts['Nivel_Adopcion'], categories=orden_categorias, ordered=True)
                 df_adop_counts = df_adop_counts.sort_values('Nivel_Adopcion').reset_index(drop=True)
 
@@ -1931,6 +1939,8 @@ if col_impacto and col_impacto in df_visitas.columns:
                     'Alto': '#00CC96',
                     'Medio': '#F39C12',
                     'Bajo': '#FF2A85',
+                    'Institucional': '#3DD6FF',
+                    'Sin Categoría': '#B7BCC9',
                 }
 
                 fig_pie_adop = px.pie(
@@ -3172,3 +3182,4 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
+Analizando
