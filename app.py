@@ -1255,7 +1255,7 @@ def render_bloque_2_beneficios():
     if _up_imp is not None and _df_imp is not None and "Imp_Real" in _df_imp.columns:
         total_impactos_calc = int(_df_imp["Imp_Real"].sum())
 
-    total_av_calc = 64
+    total_av_calc = 0
     av_source_kpi = _resolver_archivo_av()
     if av_source_kpi is not None:
         try:
