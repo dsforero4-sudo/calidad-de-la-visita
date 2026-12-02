@@ -1939,7 +1939,7 @@ if col_impacto and col_impacto in df_visitas.columns:
                     'Alto': '#00CC96',
                     'Medio': '#F39C12',
                     'Bajo': '#FF2A85',
-                    'Institucional': '#3DD6FF',
+                    'Institucional': '#8B5CF6',
                     'Sin Categoría': '#B7BCC9',
                 }
 
