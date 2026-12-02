@@ -391,9 +391,46 @@ st.markdown(
     [data-testid="stMetricDelta"] svg {
         display: none !important;
     }
+    [data-testid="stMetricDelta"],
+    [data-testid="stMetricDelta"] > div,
+    [data-testid="stMetricDelta"] span {
+        font-size: 18px !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+    }
     [data-testid="stMetricDelta"] {
-        padding-left: 8px !important;
-        padding-right: 8px !important;
+        padding: 4px 12px !important;
+        border-radius: 999px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        width: fit-content !important;
+    }
+    /* Delta positivo (verde más fuerte) */
+    [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Up"]),
+    [data-testid="stMetricDelta"]:not([style*="color: rgb(255, 43, 100)"]):not([style*="color: rgb(255, 75, 75)"]) {
+        background-color: rgba(0, 204, 150, 0.24) !important;
+        border: 1px solid rgba(0, 230, 168, 0.65) !important;
+    }
+    [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Up"]) *,
+    [data-testid="stMetricDelta"] [style*="color: rgb(9, 171, 59)"],
+    [data-testid="stMetricDelta"] [style*="color: rgb(33, 195, 84)"],
+    [data-testid="stMetricDelta"] [style*="color: #09ab3b"],
+    [data-testid="stMetricDelta"] [style*="color: #21c354"] {
+        color: #10F5A8 !important;
+    }
+    /* Delta negativo / inverso (rojo más fuerte) */
+    [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]),
+    [data-testid="stMetricDelta"]:has([style*="color: rgb(255, 43, 100)"]),
+    [data-testid="stMetricDelta"]:has([style*="color: rgb(255, 75, 75)"]) {
+        background-color: rgba(255, 45, 100, 0.26) !important;
+        border: 1px solid rgba(255, 65, 115, 0.7) !important;
+    }
+    [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]) *,
+    [data-testid="stMetricDelta"] [style*="color: rgb(255, 43, 100)"],
+    [data-testid="stMetricDelta"] [style*="color: rgb(255, 75, 75)"],
+    [data-testid="stMetricDelta"] [style*="color: #ff2b64"],
+    [data-testid="stMetricDelta"] [style*="color: #ff4b4b"] {
+        color: #FF4D79 !important;
     }
     </style>
     """, 
@@ -3002,3 +3039,4 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
+Analizando
