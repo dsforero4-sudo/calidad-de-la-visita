@@ -1093,14 +1093,23 @@ if col_rep and col_rep in df_obj_eval.columns:
         axis=1,
     )
 
-    # Ordenar representantes de mayor a menor porcentaje de Excelente (SMART) y luego Aceptable
+    # Ordenar representantes de mayor a menor nivel SMART:
+    # 1) % 5 Puntos: Excelente (SMART)
+    # 2) % 3-4 Puntos: Aceptable
+    # 3) Menor % de 0-2 Puntos: Bajo y No Definido
+    # En Plotly horizontal, el último elemento de category_orders aparece arriba
     _piv_ord = pd.crosstab(_df_rep_smart["_Rep_Smart_Bar"], _df_rep_smart["Smart_Nivel"], normalize="index") * 100
     for _niv in orden_niveles_smart:
         if _niv not in _piv_ord.columns:
             _piv_ord[_niv] = 0.0
+    _piv_ord["_Score_SMART"] = (
+        _piv_ord["5 Puntos: Excelente (SMART)"] * 10000
+        + _piv_ord["3-4 Puntos: Aceptable"] * 100
+        - _piv_ord["0-2 Puntos: Bajo"]
+    )
     _piv_ord = _piv_ord.sort_values(
-        by=["5 Puntos: Excelente (SMART)", "3-4 Puntos: Aceptable"],
-        ascending=[True, True],
+        by=["5 Puntos: Excelente (SMART)", "3-4 Puntos: Aceptable", "_Score_SMART"],
+        ascending=[True, True, True],
     )
     orden_reps_smart = _piv_ord.index.tolist()
 
@@ -1144,7 +1153,13 @@ if col_rep and col_rep in df_obj_eval.columns:
             xanchor="left",
         ),
         xaxis=dict(title="Porcentaje de Visitas Únicas (%)", range=[0, 100]),
-        yaxis=dict(title="Representante", dtick=1, tickfont=dict(size=12, color="white")),
+        yaxis=dict(
+            title="Representante",
+            dtick=1,
+            categoryorder="array",
+            categoryarray=orden_reps_smart,
+            tickfont=dict(size=12, color="white"),
+        ),
         legend=dict(
             title=dict(text=""),
             orientation="h",
@@ -3157,4 +3172,3 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
-Analizando
