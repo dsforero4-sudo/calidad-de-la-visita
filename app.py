@@ -301,10 +301,21 @@ def render_kpi_card(titulo: str, valor_str: str, pct_str: str, connotacion: str 
 
 
 st.set_page_config(
-    page_title="Pharmadvisor - Calidad de la Visita",
+    page_title="Reporte de Calidad de la Visita",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+st.markdown("""
+    <style>
+        #MainMenu {visibility: hidden;}
+        header[data-testid="stHeader"] {display: none;}
+        [data-testid="stToolbar"] {display: none;}
+        [data-testid="stDecoration"] {display: none;}
+        footer {visibility: hidden;}
+        .viewerBadge_container__1QSob {display: none;}
+    </style>
+""", unsafe_allow_html=True)
 
 render_chart_admin_panel()
 
