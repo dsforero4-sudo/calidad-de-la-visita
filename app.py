@@ -301,63 +301,10 @@ def render_kpi_card(titulo: str, valor_str: str, pct_str: str, connotacion: str 
 
 
 st.set_page_config(
-    page_title="Pharmadvisor | Validador Metodológico y Calidad de Visita",
+    page_title="Pharmadvisor - Calidad de la Visita",
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-# ==========================================
-# MÓDULO DE SEGURIDAD Y CONTRASEÑA
-# ==========================================
-PASSWORD_CORPORATIVA = "Pharmadvisor2026*"
-
-def verificar_password():
-    if "password_correcta" not in st.session_state:
-        st.session_state["password_correcta"] = False
-
-    if st.session_state["password_correcta"]:
-        return True
-
-    st.markdown(
-        """
-        <style>
-        .stApp { background: #0E1118 !important; color: #FFFFFF !important; }
-        .login-card { 
-            background: #1B2440; backdrop-filter: blur(12px); 
-            padding: 40px; border-radius: 12px; 
-            border: 1px solid rgba(61, 214, 255, 0.3); 
-            max-width: 450px; margin: 80px auto; text-align: center; 
-            box-shadow: 0 10px 30px rgba(0,0,0,0.8); 
-        }
-        .login-title { color: #FF2D8F; font-size: 26px; font-weight: bold; margin-bottom: 10px; }
-        </style>
-        """, 
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        """
-        <div class="login-card">
-            <div class="login-title">Pharm<span style="color: #3DD6FF;">Advisor</span></div>
-            <p style="color: #B7BCC9; font-size: 14px;">Acceso Restringido - Validador Metodológico y Calidad de Visita</p>
-        </div>
-        """, 
-        unsafe_allow_html=True
-    )
-    
-    col_l1, col_l2, col_l3 = st.columns([1, 1.2, 1])
-    with col_l2:
-        input_pass = st.text_input("Ingrese la Contraseña Corporativa", type="password", key="pwd_input")
-        if st.button("Iniciar Sesión", use_container_width=True):
-            if input_pass == PASSWORD_CORPORATIVA:
-                st.session_state["password_correcta"] = True
-                st.rerun()
-            else:
-                st.error("Contraseña incorrecta. Por favor verifique con el administrador.")
-    return False
-
-if not verificar_password():
-    st.stop()
 
 render_chart_admin_panel()
 
