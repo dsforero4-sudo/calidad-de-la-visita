@@ -4,8 +4,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import os
 import io
-
 import json
+from datetime import datetime
 
 DEFAULT_CHART_CONFIG = {
     "smart_dona": {
@@ -306,18 +306,31 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# Mantener visible el botón para expandir/colapsar la barra lateral incluso si se oculta el menú/toolbar
 st.markdown("""
     <style>
         #MainMenu {visibility: hidden;}
-        header[data-testid="stHeader"] {display: none;}
-        [data-testid="stToolbar"] {display: none;}
+        [data-testid="stToolbar"] {visibility: hidden;}
         [data-testid="stDecoration"] {display: none;}
         footer {visibility: hidden;}
         .viewerBadge_container__1QSob {display: none;}
+
+        header[data-testid="stHeader"] {
+            background-color: transparent !important;
+        }
+        [data-testid="collapsedControl"],
+        [data-testid="stSidebarCollapsedControl"] {
+            visibility: visible !important;
+            opacity: 1 !important;
+            display: flex !important;
+            color: #FF2D8F !important;
+            background-color: #1A2234 !important;
+            border: 1px solid #FF2D8F !important;
+            border-radius: 8px !important;
+            z-index: 999999 !important;
+        }
     </style>
 """, unsafe_allow_html=True)
-
-render_chart_admin_panel()
 
 # ==========================================
 # APLICACIÓN PRINCIPAL
@@ -403,6 +416,8 @@ st.markdown(
     """, 
     unsafe_allow_html=True
 )
+
+render_chart_admin_panel()
 
 st.markdown(
     """
@@ -533,9 +548,6 @@ df_unique = df_filtered.drop_duplicates(subset=[col_visita]).copy()
 # ==========================================
 # SECCIÓN 1: DIAGNÓSTICO GLOBAL DE CALIDAD METODOLÓGICA
 # ==========================================
-# ------------------------------------------
-# 4.5. Auditoria de Calidad Metodologica
-# ------------------------------------------
 st.subheader("1. Diagnóstico Global de Calidad Metodológica (Técnica de Ventas Pharmadvisor - Visitas Únicas)")
 st.markdown(
     "<span style='color: #9AA5B1;'>Evaluación inteligente de la Fase 2 (Comentarios) y Fase 1/3 (Objetivos) con penalización automática a Alerta ante registros con copy-paste.</span>",
@@ -904,7 +916,7 @@ else:
     st.info("👈 Carga el **Listado de Visitas** en la barra lateral para ejecutar la auditoría metodológica.")
 
 # ==========================================
-# SECCIÓN 1: ESTABLECIMIENTO DE OBJETIVOS
+# SECCIÓN 2: ESTABLECIMIENTO DE OBJETIVOS
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("2. Planeación y Establecimiento de Objetivos (Marco SMART & Técnica de Ventas)")
@@ -1016,7 +1028,6 @@ fig_smart_pie.update_layout(
 )
 st.plotly_chart(fig_smart_pie, use_container_width=True)
 
-# --- GRÁFICA DE BARRAS APILADAS: NIVELES SMART POR REPRESENTANTE ---
 if col_rep and col_rep in df_obj_eval.columns:
     _df_rep_smart = df_obj_eval.copy()
     _df_rep_smart["_Rep_Smart_Bar"] = _df_rep_smart[col_rep].fillna("Sin Representante").astype(str).str.strip()
@@ -1048,11 +1059,6 @@ if col_rep and col_rep in df_obj_eval.columns:
         axis=1,
     )
 
-    # Ordenar representantes de mayor a menor nivel SMART:
-    # 1) % 5 Puntos: Excelente (SMART)
-    # 2) % 3-4 Puntos: Aceptable
-    # 3) Menor % de 0-2 Puntos: Bajo y No Definido
-    # En Plotly horizontal, el último elemento de category_orders aparece arriba
     _piv_ord = pd.crosstab(_df_rep_smart["_Rep_Smart_Bar"], _df_rep_smart["Smart_Nivel"], normalize="index") * 100
     for _niv in orden_niveles_smart:
         if _niv not in _piv_ord.columns:
@@ -1211,7 +1217,7 @@ with st.expander("Ver detalle completo de auditoría de objetivos SMART (por Vis
 
 
 # ==========================================
-# SECCIÓN 1.1: MANEJO DE LA ACTITUD Y CIERRE (COPY-PASTE EN OBJETIVOS)
+# SECCIÓN 2.1: MANEJO DE LA ACTITUD Y CIERRE (COPY-PASTE EN OBJETIVOS)
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("2.1. Objetivos, índice de Copy-Paste")
@@ -1281,7 +1287,7 @@ fig_bar_copia.update_layout(
 st.plotly_chart(fig_bar_copia, use_container_width=True, key="chart_11_copypaste_objetivos")
 
 # ==========================================
-# SECCIÓN 2: PRESENTACIÓN DE BENEFICIOS (IMPACTOS Y AYUDAS VISUALES)
+# SECCIÓN 3: PRESENTACIÓN DE BENEFICIOS (IMPACTOS Y AYUDAS VISUALES)
 # ==========================================
 def render_bloque_2_beneficios():
     st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
@@ -1313,7 +1319,6 @@ def render_bloque_2_beneficios():
             return _up_av
         return _buscar_archivo_av_en_disco()
 
-    # Procesamiento de datos para los 4 indicadores claves
     total_visitas_calc = (
         int(df_unique[col_visita].nunique())
         if "col_visita" in globals() and col_visita and col_visita in df_unique.columns
@@ -1341,7 +1346,6 @@ def render_bloque_2_beneficios():
     impactos_promedio = round(total_impactos_calc / total_visitas_calc, 2) if total_visitas_calc > 0 else 0.0
     av_promedio = round(total_av_calc / total_visitas_calc, 2) if total_visitas_calc > 0 else 0.0
 
-    # Renderizado de los 4 cajones clave
     col_b1, col_b2, col_b3, col_b4 = st.columns(4)
     with col_b1:
         st.metric("Visitas Totales", f"{total_visitas_calc:,}")
@@ -1354,9 +1358,6 @@ def render_bloque_2_beneficios():
 
     st.markdown("---")
 
-    # ==========================================
-    # 1. TORTA CENTRADA: IMPACTOS POR PRODUCTO
-    # ==========================================
     st.markdown("### 3.1. Distribución Porcentual: Impactos por Producto")
     st.markdown(
         "<span style='color: #B7BCC9;'>Participación porcentual consolidada de los impactos promocionales por producto.</span>",
@@ -1436,18 +1437,9 @@ def render_bloque_2_beneficios():
                 df_pie_plot = df_pie_imp.copy()
 
             paleta_donas_av = [
-                "#00CC96",  # Esmeralda
-                "#FF2A85",  # Rojo / Fucsia
-                "#F39C12",  # Naranja
-                "#7A2CFF",  # Morado
-                "#00B8D9",  # Cian
-                "#FF6B6B",  # Coral
-                "#2962FF",  # Azul intenso
-                "#A3E635",  # Verde lima
-                "#E879F9",  # Lavanda / Orquídea
-                "#FACC15",  # Amarillo dorado
-                "#38BDF8",  # Celeste
-                "#FB7185",  # Rosa salmón
+                "#00CC96", "#FF2A85", "#F39C12", "#7A2CFF",
+                "#00B8D9", "#FF6B6B", "#2962FF", "#A3E635",
+                "#E879F9", "#FACC15", "#38BDF8", "#FB7185",
             ]
 
             productos_ordenados = df_pie_plot["Producto"].tolist()
@@ -1506,9 +1498,6 @@ def render_bloque_2_beneficios():
 
     st.markdown("---")
 
-    # ==========================================
-    # 2. BARRAS A ANCHO COMPLETO: USO DE AYUDAS VISUALES POR LÍNEA
-    # ==========================================
     st.markdown("### 3.2. Uso de Ayudas Visuales por Línea")
     st.markdown(
         "<span style='color: #B7BCC9;'>Proporción de visitas con y sin ayudas visuales en cada línea comercial.</span>",
@@ -1637,9 +1626,6 @@ def render_bloque_2_beneficios():
 
     st.markdown("---")
 
-    # ==========================================
-    # 3. BARRAS A ANCHO COMPLETO: IMPACTOS REALIZADOS VS ESPERADOS
-    # ==========================================
     st.markdown("### 3.3. Top Impactos Promocionales: Realizados vs Esperados")
     st.markdown(
         "<span style='color: #B7BCC9;'>Comparativa consolidada entre los impactos esperados y ejecutados por producto.</span>",
@@ -1752,7 +1738,8 @@ if get_chart_cfg("sec2_beneficios_bloque").get("visible", True):
     render_bloque_2_beneficios()
 
 
-# SECCIÓN 3: ACTITUD FRENTE AL PORTAFOLIO Y ADOPCIÓN
+# ==========================================
+# SECCIÓN 4: ACTITUD FRENTE AL PORTAFOLIO Y ADOPCIÓN
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("4. Actitud frente al Portafolio y Nivel de Adopción")
@@ -1764,10 +1751,8 @@ col_prod_visita = buscar_columna(df_visitas, ['Impactos', 'Producto', 'Producto 
 
 if col_impacto and col_impacto in df_visitas.columns:
 
-    # --- CONTRASTE DE DOS TORTAS LADO A LADO ---
     col_t1, col_t2 = st.columns(2)
 
-    # Torta 1: Actitud del Médico
     with col_t1:
         df_actitud_eval = df_visitas.drop_duplicates(subset=[col_visita]).copy() if col_visita in df_visitas.columns else df_visitas.copy()
         df_actitud_eval['Comentario_Clean'] = df_actitud_eval[col_impacto].fillna('Sin sondeo').astype(str).str.strip()
@@ -1783,13 +1768,8 @@ if col_impacto and col_impacto in df_visitas.columns:
             df_act_counts = pd.concat([df_top, pd.DataFrame([{'Comentario_Impacto': 'Otros / Varios', 'Total': otros_sum}])], ignore_index=True)
 
         paleta_actitud = [
-            "#00CC96",  # Esmeralda
-            "#FF2A85",  # Rojo / Fucsia
-            "#F39C12",  # Naranja
-            "#7A2CFF",  # Morado
-            "#00B8D9",  # Cian
-            "#FF6B6B",  # Coral
-            "#2962FF",  # Azul intenso
+            "#00CC96", "#FF2A85", "#F39C12", "#7A2CFF",
+            "#00B8D9", "#FF6B6B", "#2962FF",
         ]
         actitudes_unicas = list(dict.fromkeys(df_act_counts['Comentario_Impacto'].astype(str).str.strip().tolist()))
         mapa_colores_actitud = {
@@ -1838,7 +1818,6 @@ if col_impacto and col_impacto in df_visitas.columns:
         )
         st.plotly_chart(fig_pie_actitud, use_container_width=True, key="chart_dona_actitud_medico")
 
-    # Torta 2: Nivel de Adopción (Panel Actual - Reclasificado y Ordenado)
     with col_t2:
         path_panel = uploaded_panel if uploaded_panel is not None else ('Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx' if os.path.exists('Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx') else None)
 
@@ -1942,7 +1921,7 @@ if col_impacto and col_impacto in df_visitas.columns:
                 st.info("💡 No se encontró la columna de Nivel de Adopción en el archivo cargado.")
         else:
             st.info("💡 Por favor cargue el archivo de Consulta Detallada de Contactos en la barra lateral.")
-# --- GRÁFICA DE BARRAS HORIZONTALES APILADAS AL 100% (ORDENADAS POR ESPERADOS) ---
+
 if col_impacto and col_impacto in df_visitas.columns:
     st.markdown("### 4.1. 📊 Distribución Porcentual de Actitud por Producto")
     st.markdown("<span style='color: #B7BCC9;'>Comparativa 100% apilada ordenada por volumen de Impactos Esperados.</span>", unsafe_allow_html=True)
@@ -1958,7 +1937,6 @@ if col_impacto and col_impacto in df_visitas.columns:
         df_pivot = pd.crosstab(df_bar_data[col_prod_visita], df_bar_data['Comentario_Clean'], normalize='index') * 100
         df_pivot = df_pivot.reset_index()
 
-        # Ordenar por impactos esperados
         path_imp = (
             uploaded_impactos
             if "uploaded_impactos" in locals() and uploaded_impactos is not None
@@ -2031,7 +2009,7 @@ else:
     st.warning("⚠️ No se encontró la columna 'Comentario de Impacto' en el archivo de visitas cargado.")
 
 # ==========================================
-# SECCIÓN 4: MANEJO DE LA ACTITUD, PROPUESTA Y CIERRE
+# SECCIÓN 5: MANEJO DE LA ACTITUD, PROPUESTA Y CIERRE
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("5. Manejo Táctico: Material Promocional y Compromisos")
@@ -2039,10 +2017,6 @@ st.markdown("<span style='color: #B7BCC9;'>Evaluación táctica de la entrega de
 st.markdown("---")
 
 if df_visitas is not None:
-    
-    # ------------------------------------------
-    # 4.1. Torta: % Panel Visitado con Elemento Promocional
-    # ------------------------------------------
     st.markdown("### 5.1. Cobertura de Elementos Promocionales en Visitas")
     st.markdown(
         "<span style='color: #B7BCC9;'>Proporción de visitas únicas que recibieron al menos un elemento o ayuda promocional.</span>",
@@ -2183,9 +2157,6 @@ if df_visitas is not None:
 
     st.markdown("---")
     
-    # ------------------------------------------
-    # 4.2. Barras Apiladas al 100% por Categoría del Panel
-    # ------------------------------------------
     st.markdown("### 5.2. Entrega Promocional por Categoría del Panel")
     st.markdown(
         "<span style='color: #B7BCC9;'>Distribución porcentual de visitas únicas (Entregado vs. No Entregado) a lo largo de las categorías del panel.</span>",
@@ -2351,9 +2322,6 @@ if df_visitas is not None:
         )
         st.plotly_chart(fig_mock_cat, use_container_width=True, key="chart_42_promo_categoria_mock")
 
-# ------------------------------------------
-# 4.3. Entrega Promocional según Actitud en la Promoción del Producto
-# ------------------------------------------
 st.markdown("### 5.3. Entrega Promocional según Actitud en la Promoción del Producto")
 st.markdown(
     "<span style='color: #B7BCC9;'>Porcentaje de registros/promociones con entrega de elemento promocional frente a sin entrega, según la actitud detectada.</span>",
@@ -2366,7 +2334,6 @@ def _es_promo_valido_act(val):
     ]
 
 if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() and col_impacto in df_visitas.columns:
-    # Universo completo de visitas únicas del corte (ej. 5,106)
     if "df_unique" in locals() and df_unique is not None and len(df_unique) > 0:
         _visitas_totales_ctx = (
             int(df_unique[col_visita].nunique())
@@ -2387,7 +2354,6 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
         else df_visitas.copy()
     )
 
-    # Filtrar filas con producto promocionado válido para enfocar en la promoción del producto
     if "col_prod_visita" in locals() and col_prod_visita and col_prod_visita in _df_base_act_promo.columns:
         _df_prod_ok = _df_base_act_promo[_df_base_act_promo[col_prod_visita].notna()].copy()
         _df_prod_ok["_Prod_Str"] = _df_prod_ok[col_prod_visita].astype(str).str.strip()
@@ -2425,7 +2391,6 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
         if _est not in _ct_act_promo.columns:
             _ct_act_promo[_est] = 0.0
 
-    # Ordenar por % Entregado descendente (mayor arriba en barra horizontal)
     _ct_act_promo = (
         _ct_act_promo[["Entregado", "No Entregado"]]
         .sort_values(by="Entregado", ascending=False)
@@ -2485,9 +2450,6 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
 else:
     st.info("Carga los datos de visitas y asegúrate de contar con la columna de actitud/impacto.")
 
-# ==========================================
-# 4.2.1. Visitas con compromiso (Torta Global + Barras por Representante)
-# ==========================================
 st.markdown("### 5.4. Visitas con compromiso")
 st.markdown(
     "<span style='color: #B7BCC9;'>Proporción de visitas únicas con al menos un compromiso asignado frente a visitas sin compromiso, y desglose porcentual por representante.</span>",
@@ -2656,9 +2618,6 @@ if "df_visitas" in locals() and df_visitas is not None and len(df_visitas) > 0:
     else:
         st.info("💡 No se encontró la columna 'Compromiso' en el archivo de visitas.")
 
-    # ==========================================
-    # 4.2.2. Distribución de tipos de compromiso
-    # ==========================================
     st.markdown("### 5.5. Distribución de tipos de compromiso")
     st.markdown(
         "<span style='color: #B7BCC9;'>Distribución general de los tipos de compromiso asignados en las visitas.</span>",
@@ -2755,9 +2714,7 @@ st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("6. Disciplina Operativa y Oportunidad de Reporte")
 st.markdown("<span style='color: #B7BCC9;'>Auditoría de oportunidad, frescura y puntualidad en el registro de las visitas en el sistema.</span>", unsafe_allow_html=True)
 st.markdown("---")
-# ------------------------------------------
-# 5.1. Franja horaria
-# ------------------------------------------
+
 st.markdown("### 6.1. Data Freshness")
 st.markdown(
     "<span style='color: #9AA5B1;'>Distribución de visitas únicas según la franja del día en que se reportan: Mañana (6:00 a. m. - 12:00 p. m.), Tarde (12:00 p. m. - 6:00 p. m.) y Noche (después de las 6:00 p. m.).</span>",
@@ -2780,7 +2737,6 @@ if _df_51 is not None and len(_df_51) > 0:
 
     if col_hora_51 and col_hora_51 in _df_51.columns:
         raw_h = _df_51[col_hora_51]
-        # Si ya viene como datetime.time o Timestamp
         dt_from_time = pd.to_datetime(raw_h.astype(str), format="%H:%M:%S", errors="coerce")
         dt_from_hm = dt_from_time.fillna(pd.to_datetime(raw_h.astype(str), format="%H:%M", errors="coerce"))
         dt_from_any = dt_from_hm.fillna(pd.to_datetime(raw_h, errors="coerce"))
@@ -2852,9 +2808,6 @@ else:
     st.info("👈 Carga el **Listado de Visitas** en la barra lateral para visualizar la franja horaria de reporte.")
 
 
-# ------------------------------------------
-# 5.2. Oportunidad de reporte en el sistema
-# ------------------------------------------
 st.markdown("### 6.2. Oportunidad de reporte en el sistema")
 st.markdown(
     "<span style='color: #9AA5B1;'>Proporción de visitas únicas digitadas el mismo día de su realización frente a registros con desfase en días, y cumplimiento por representante.</span>",
@@ -2933,7 +2886,6 @@ if _df_52 is not None and len(_df_52) > 0:
             )
             st.plotly_chart(fig_52_pie, use_container_width=True, key="chart_52_dona")
 
-            # Gráfica complementaria: 100% apilada por representante
             if col_rep_52 and col_rep_52 in df_op_validas.columns:
                 st.markdown("#### Cumplimiento de reporte el mismo día por representante")
                 st.markdown(
@@ -2998,9 +2950,6 @@ if _df_52 is not None and len(_df_52) > 0:
 else:
     st.info("👈 Carga el **Listado de Visitas** en la barra lateral para visualizar este indicador.")
 
-import io
-from datetime import datetime
-
 st.markdown("### Exportar reporte estático para cliente")
 
 _figuras_reporte = [
@@ -3030,7 +2979,6 @@ _figuras_reporte = [
     if _var in locals() and locals()[_var] is not None and hasattr(locals()[_var], "to_html")
 ]
 
-# Respaldo: si alguna figura tiene otro nombre que empiece por 'fig', la captura igual
 _nombres_ya_incluidos = {id(_f) for _, _f in _figuras_reporte}
 for _var_name, _var_val in list(locals().items()):
     if (
@@ -3046,7 +2994,6 @@ if _figuras_reporte:
     _bloques_html = []
 
     for _idx, (_titulo_fig, _fig_obj) in enumerate(_figuras_reporte):
-        # En la primera gráfica incluimos plotly.js completo; en las demás lo omitimos para que el archivo no pese de más
         _incluir_js = "inline" if _idx == 0 else False
         _div_html = _fig_obj.to_html(
             full_html=False,
@@ -3137,3 +3084,4 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
+Investigating Python interface script structure
