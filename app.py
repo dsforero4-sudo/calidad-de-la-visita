@@ -1,11 +1,12 @@
-import streamlit as st
+from datetime import datetime
+import io
+import json
+import os
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-import os
-import io
-
-import json
+import streamlit as st
 
 DEFAULT_CHART_CONFIG = {
     "smart_dona": {
@@ -83,10 +84,10 @@ DEFAULT_CHART_CONFIG = {
     "impactos_producto_pie": {
         "label": "3.1 Impactos por Producto (Dona)",
         "title": "Impactos por Producto",
-        "label_size": 11,
+        "label_size": 13,
         "label_color": "#FFFFFF",
         "legend_size": 12,
-        "height": 450,
+        "height": 460,
         "visible": True,
     },
     "sec2_beneficios_bloque": {
@@ -108,7 +109,9 @@ def init_chart_admin():
         }
     else:
         for k, v in DEFAULT_CHART_CONFIG.items():
-            if k not in st.session_state["chart_configs"] or not isinstance(st.session_state["chart_configs"][k], dict):
+            if k not in st.session_state["chart_configs"] or not isinstance(
+                st.session_state["chart_configs"][k], dict
+            ):
                 st.session_state["chart_configs"][k] = dict(v)
             else:
                 for dk, dv in v.items():
@@ -256,11 +259,6 @@ def render_chart_admin_panel():
 
 
 def render_kpi_card(titulo: str, valor_str: str, pct_str: str, connotacion: str = "positiva"):
-    """
-    Renderiza un cajón KPI manteniendo el tono rojo/fucsia (#FF2A85) en borde,
-    texto del porcentaje y píldora para connotaciones negativas, y verde (#00C896)
-    para connotaciones positivas.
-    """
     es_negativa = connotacion.lower() in ["negativa", "negative", "alerta", "riesgo"]
     color_acento = "#FF2A85" if es_negativa else "#00C896"
     bg_pildora = "rgba(255, 42, 133, 0.16)" if es_negativa else "rgba(0, 200, 150, 0.16)"
@@ -303,10 +301,11 @@ def render_kpi_card(titulo: str, valor_str: str, pct_str: str, connotacion: str 
 st.set_page_config(
     page_title="Reporte de Calidad de la Visita",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-st.markdown("""
+st.markdown(
+    """
     <style>
         #MainMenu {visibility: hidden;}
         header[data-testid="stHeader"] {display: none;}
@@ -315,7 +314,9 @@ st.markdown("""
         footer {visibility: hidden;}
         .viewerBadge_container__1QSob {display: none;}
     </style>
-""", unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True,
+)
 
 render_chart_admin_panel()
 
@@ -400,8 +401,8 @@ st.markdown(
         padding-right: 8px !important;
     }
     </style>
-    """, 
-    unsafe_allow_html=True
+    """,
+    unsafe_allow_html=True,
 )
 
 st.markdown(
@@ -412,8 +413,8 @@ st.markdown(
             <span style="color: #B7BCC9; font-size: 13px;">Auditoría Integral en 6 Secciones | Metodología Comercial y Técnica de Ventas</span>
         </div>
     </div>
-    """, 
-    unsafe_allow_html=True
+    """,
+    unsafe_allow_html=True,
 )
 
 st.sidebar.subheader("1. Carga de Reportes")
@@ -422,10 +423,8 @@ uploaded_impactos = st.sidebar.file_uploader("Cargar Impactos Promocionales (.xl
 uploaded_av = st.sidebar.file_uploader("Cargar Ayudas Visuales (.xlsx)", type=["xlsx"], key="av_validador")
 uploaded_panel = st.sidebar.file_uploader("Cargar Panel / Contactos (.xlsx)", type=["xlsx"], key="panel_validador")
 
-# Botón de ejecución explícito para garantizar renderizado inmediato
 btn_generar = st.sidebar.button("🚀 Generar / Actualizar Auditoría", use_container_width=True)
 
-# Carga de datos
 df_visitas = None
 df_impactos = None
 
@@ -433,8 +432,9 @@ if uploaded_file is not None:
     try:
         uploaded_file.seek(0)
         xls = pd.ExcelFile(uploaded_file)
-        hoja_seleccionada = st.sidebar.selectbox("Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel")
-        
+        hoja_seleccionada = st.sidebar.selectbox(
+            "Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel"
+        )
         uploaded_file.seek(0)
         df_visitas = pd.read_excel(uploaded_file, sheet_name=hoja_seleccionada)
         df_visitas.columns = [str(c).strip() for c in df_visitas.columns]
@@ -442,33 +442,45 @@ if uploaded_file is not None:
     except Exception as e:
         st.sidebar.error(f"Error al leer archivo de visitas: {e}")
 
-elif os.path.exists('listado_visitas_2026-09-07_11-44-08.xlsx'):
+elif os.path.exists("listado_visitas_2026-09-07_11-44-08.xlsx"):
     try:
-        default_path = 'listado_visitas_2026-09-07_11-44-08.xlsx'
+        default_path = "listado_visitas_2026-09-07_11-44-08.xlsx"
         xls = pd.ExcelFile(default_path)
-        hoja_seleccionada = st.sidebar.selectbox("Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel")
+        hoja_seleccionada = st.sidebar.selectbox(
+            "Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel"
+        )
         df_visitas = pd.read_excel(default_path, sheet_name=hoja_seleccionada)
         df_visitas.columns = [str(c).strip() for c in df_visitas.columns]
         st.sidebar.success(f"Visitas locales cargadas ({len(df_visitas):,} registros)")
     except Exception as e:
         st.sidebar.error(f"Error al leer archivo local: {e}")
 
-# Si no hay archivo cargado ni local, usamos dummy automáticamente para que la app luzca completa
 if df_visitas is None:
     data_dummy = {
-        'Cod. visita': [1, 2, 3, 4],
-        'Representante': ['Representante A', 'Representante A', 'Representante B', 'Representante B'],
-        'Región': ['Nacional', 'Nacional', 'Nacional', 'Nacional'],
-        'Ciclo': ['Ciclo 1', 'Ciclo 1', 'Ciclo 1', 'Ciclo 1'],
-        'Línea': ['General', 'General', 'General', 'General'],
-        'Fecha': ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'],
-        'Hora': ['09:00:00', '20:30:00', '10:00:00', '22:00:00'],
-        'Cliente': ['Dr. Juan Pérez', 'Dra. María Gómez', 'Dr. Carlos Ruiz', 'Dra. Ana Torres'],
-        'Objetivo': ['Entregar material y saludar', 'Aumentar prescripción del producto en pacientes de riesgo durante el mes', 'Visitar médico', 'Posicionar el portafolio en la institución el próximo trimestre'],
-        'Comentario': ['Excelente receptividad al producto.', 'Excelente receptividad al producto.', 'Sin novedad.', 'Sin novedad.']
+        "Cod. visita": [1, 2, 3, 4],
+        "Representante": ["Representante A", "Representante A", "Representante B", "Representante B"],
+        "Región": ["Nacional", "Nacional", "Nacional", "Nacional"],
+        "Ciclo": ["Ciclo 1", "Ciclo 1", "Ciclo 1", "Ciclo 1"],
+        "Línea": ["General", "General", "General", "General"],
+        "Fecha": ["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04"],
+        "Hora": ["09:00:00", "20:30:00", "10:00:00", "22:00:00"],
+        "Cliente": ["Dr. Juan Pérez", "Dra. María Gómez", "Dr. Carlos Ruiz", "Dra. Ana Torres"],
+        "Objetivo": [
+            "Entregar material y saludar",
+            "Aumentar prescripción del producto en pacientes de riesgo durante el mes",
+            "Visitar médico",
+            "Posicionar el portafolio en la institución el próximo trimestre",
+        ],
+        "Comentario": [
+            "Excelente receptividad al producto.",
+            "Excelente receptividad al producto.",
+            "Sin novedad.",
+            "Sin novedad.",
+        ],
     }
     df_visitas = pd.DataFrame(data_dummy)
     st.sidebar.info("ℹ️ Usando datos de respaldo demostrativos.")
+
 
 def buscar_columna(df, posibles_nombres):
     cols_lower = {str(c).lower().strip(): c for c in df.columns}
@@ -477,73 +489,69 @@ def buscar_columna(df, posibles_nombres):
             return cols_lower[p.lower().strip()]
     return None
 
-col_reg = buscar_columna(df_visitas, ['Región', 'Region', 'Coordinación', 'Coordinacion', 'Distrito', 'Zona'])
-col_ciclo = buscar_columna(df_visitas, ['Ciclo', 'Periodo', 'Mes'])
-col_lin = buscar_columna(df_visitas, ['Línea', 'Linea', 'Estrategia'])
-col_rep = buscar_columna(df_visitas, ['Representante', 'Asesor', 'Ejecutivo'])
-col_visita = buscar_columna(df_visitas, ['Cod. visita', 'Cod visita', 'Código visita', 'Codigo visita', 'Id visita', 'Visita'])
-col_fecha = buscar_columna(df_visitas, ['Fecha visita', 'Fecha', 'Date'])
-col_hora = buscar_columna(df_visitas, ['Hora digitado', 'Hora', 'Time'])
-col_med = buscar_columna(df_visitas, ['Nombre farmacia o cliente', 'Farmacia', 'Médicos', 'Medicos', 'Cliente', 'Institución', 'Institucion', 'Nombre'])
-col_obj = buscar_columna(df_visitas, ['Objetivo', 'Obj', 'Objetivos'])
-col_com = buscar_columna(df_visitas, ['Comentario', 'Comentarios', 'Observación', 'Observacion'])
 
-if not col_visita: col_visita = df_visitas.columns[0]
-if not col_rep: col_rep = df_visitas.columns[0]
-if not col_reg: 
-    df_visitas['Región_Default'] = 'Nacional'
-    col_reg = 'Región_Default'
-if not col_ciclo: 
-    df_visitas['Ciclo_Default'] = 'Ciclo Único'
-    col_ciclo = 'Ciclo_Default'
-if not col_lin: 
-    df_visitas['Linea_Default'] = 'General'
-    col_lin = 'Linea_Default'
-if not col_com: 
-    df_visitas['Comentario'] = '-'
-    col_com = 'Comentario'
-if not col_obj: 
-    df_visitas['Objetivo'] = '-'
-    col_obj = 'Objetivo'
+col_reg = buscar_columna(df_visitas, ["Región", "Region", "Coordinación", "Coordinacion", "Distrito", "Zona"])
+col_ciclo = buscar_columna(df_visitas, ["Ciclo", "Periodo", "Mes"])
+col_lin = buscar_columna(df_visitas, ["Línea", "Linea", "Estrategia"])
+col_rep = buscar_columna(df_visitas, ["Representante", "Asesor", "Ejecutivo"])
+col_visita = buscar_columna(df_visitas, ["Cod. visita", "Cod visita", "Código visita", "Codigo visita", "Id visita", "Visita"])
+col_fecha = buscar_columna(df_visitas, ["Fecha visita", "Fecha", "Date"])
+col_hora = buscar_columna(df_visitas, ["Hora digitado", "Hora", "Time"])
+col_med = buscar_columna(df_visitas, ["Nombre farmacia o cliente", "Farmacia", "Médicos", "Medicos", "Cliente", "Institución", "Institucion", "Nombre"])
+col_obj = buscar_columna(df_visitas, ["Objetivo", "Obj", "Objetivos"])
+col_com = buscar_columna(df_visitas, ["Comentario", "Comentarios", "Observación", "Observacion"])
+
+if not col_visita:
+    col_visita = df_visitas.columns[0]
+if not col_rep:
+    col_rep = df_visitas.columns[0]
+if not col_reg:
+    df_visitas["Región_Default"] = "Nacional"
+    col_reg = "Región_Default"
+if not col_ciclo:
+    df_visitas["Ciclo_Default"] = "Ciclo Único"
+    col_ciclo = "Ciclo_Default"
+if not col_lin:
+    df_visitas["Linea_Default"] = "General"
+    col_lin = "Linea_Default"
+if not col_com:
+    df_visitas["Comentario"] = "-"
+    col_com = "Comentario"
+if not col_obj:
+    df_visitas["Objetivo"] = "-"
+    col_obj = "Objetivo"
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("3. Filtros en Cascada")
 
 regiones = sorted(df_visitas[col_reg].dropna().unique()) if col_reg else []
 selected_regiones = st.sidebar.multiselect("Región / Coordinación", options=regiones, default=regiones, key="filtro_reg")
-
 df_f1 = df_visitas[df_visitas[col_reg].isin(selected_regiones)] if col_reg and selected_regiones else df_visitas
 
 ciclos = sorted(df_f1[col_ciclo].dropna().unique()) if col_ciclo else []
 selected_ciclos = st.sidebar.multiselect("Ciclo", options=ciclos, default=ciclos, key="filtro_ciclo")
-
 df_f2 = df_f1[df_f1[col_ciclo].isin(selected_ciclos)] if ciclos and selected_ciclos else df_f1
 
 lineas = sorted(df_f2[col_lin].dropna().unique()) if col_lin else []
 selected_lineas = st.sidebar.multiselect("Línea Estratégica", options=lineas, default=lineas, key="filtro_lin")
-
 df_filtered = df_f2[df_f2[col_lin].isin(selected_lineas)] if col_lin and selected_lineas else df_f2
 
 representantes = sorted(df_filtered[col_rep].dropna().unique()) if col_rep else []
 selected_reps = st.sidebar.multiselect("Representante", options=representantes, default=representantes, key="filtro_rep")
-
 df_filtered = df_filtered[df_filtered[col_rep].isin(selected_reps)] if col_rep and selected_reps else df_filtered
 df_unique = df_filtered.drop_duplicates(subset=[col_visita]).copy()
 
 # ==========================================
 # SECCIÓN 1: DIAGNÓSTICO GLOBAL DE CALIDAD METODOLÓGICA
 # ==========================================
-# ------------------------------------------
-# 4.5. Auditoria de Calidad Metodologica
-# ------------------------------------------
 st.subheader("1. Diagnóstico Global de Calidad Metodológica (Técnica de Ventas Pharmadvisor - Visitas Únicas)")
 st.markdown(
     "<span style='color: #9AA5B1;'>Evaluación inteligente de la Fase 2 (Comentarios) y Fase 1/3 (Objetivos) con penalización automática a Alerta ante registros con copy-paste.</span>",
     unsafe_allow_html=True,
 )
 
-_df_base_45 = df_filtered if "df_filtered" in locals() and df_filtered is not None else df_visitas
-_df_uniq_45 = df_unique if "df_unique" in locals() and df_unique is not None else _df_base_45
+_df_base_45 = df_filtered if len(df_filtered) > 0 else df_visitas
+_df_uniq_45 = df_unique if len(df_unique) > 0 else _df_base_45
 
 if _df_base_45 is not None and _df_uniq_45 is not None:
     col_comentario_v = next(
@@ -567,7 +575,6 @@ if _df_base_45 is not None and _df_uniq_45 is not None:
 
     if col_comentario_v in _df_uniq_45.columns and col_objetivo_w in _df_uniq_45.columns:
         df_audit_tec = _df_uniq_45.copy()
-
         df_audit_tec["Com_Text"] = df_audit_tec[col_comentario_v].fillna("").astype(str).str.strip()
         df_audit_tec["Obj_Text"] = df_audit_tec[col_objetivo_w].fillna("").astype(str).str.strip()
 
@@ -590,13 +597,11 @@ if _df_base_45 is not None and _df_uniq_45 is not None:
                     "Alerta: Vacío o Genérico",
                     'El comentario está vacío o usa expresiones genéricas ("bien", "ok", "sin novedad").',
                 )
-
             if bool(es_rep):
                 return (
                     "Alerta: Penalizado por Copy-Paste (Clonación)",
                     "El texto contiene elementos teóricos correctos, pero al estar repetido idénticamente en múltiples visitas, se invalida por falta de exploración individual genuina.",
                 )
-
             palabras_alta_calidad = [
                 "acepta", "indiferente", "objeción", "objecion", "escepticismo",
                 "evasivo", "acuerdo", "compromiso", "diferencia", "valor",
@@ -754,13 +759,10 @@ if _df_base_45 is not None and _df_uniq_45 is not None:
             df_rep_metodo["Porcentaje"] = (
                 df_rep_metodo["Total"] / df_rep_metodo["Total_Rep"] * 100
             ).round(1)
-
-            def formato_etiqueta(row):
-                if row["Porcentaje"] >= 5.0:
-                    return f"{row['Total']} ({row['Porcentaje']}%)"
-                return ""
-
-            df_rep_metodo["Texto_Barra"] = df_rep_metodo.apply(formato_etiqueta, axis=1)
+            df_rep_metodo["Texto_Barra"] = df_rep_metodo.apply(
+                lambda row: f"{row['Total']} ({row['Porcentaje']}%)" if row["Porcentaje"] >= 5.0 else "",
+                axis=1,
+            )
             n_reps_45 = df_audit_tec["_Rep_Audit"].nunique()
 
             fig_metodo = px.bar(
@@ -860,16 +862,8 @@ if _df_base_45 is not None and _df_uniq_45 is not None:
             has_nom = bool(col_nombres_med and col_nombres_med in df_tabla_filtrada.columns)
             has_ape = bool(col_apellidos_med and col_apellidos_med in df_tabla_filtrada.columns)
             if has_nom or has_ape:
-                _n = (
-                    df_tabla_filtrada[col_nombres_med].fillna("").astype(str).str.strip()
-                    if has_nom
-                    else ""
-                )
-                _a = (
-                    df_tabla_filtrada[col_apellidos_med].fillna("").astype(str).str.strip()
-                    if has_ape
-                    else ""
-                )
+                _n = df_tabla_filtrada[col_nombres_med].fillna("").astype(str).str.strip() if has_nom else ""
+                _a = df_tabla_filtrada[col_apellidos_med].fillna("").astype(str).str.strip() if has_ape else ""
                 df_tabla_filtrada["Nombre Médico"] = (_n + " " + _a).str.strip()
                 col_nombre_completo_med = "Nombre Médico"
 
@@ -900,11 +894,9 @@ if _df_base_45 is not None and _df_uniq_45 is not None:
                 st.info("No hay visitas únicas que coincidan con esa combinación de filtros.")
     else:
         st.warning("⚠️ No se pudieron localizar las columnas de Comentario y Objetivo en el archivo cargado.")
-else:
-    st.info("👈 Carga el **Listado de Visitas** en la barra lateral para ejecutar la auditoría metodológica.")
 
 # ==========================================
-# SECCIÓN 1: ESTABLECIMIENTO DE OBJETIVOS
+# SECCIÓN 2: ESTABLECIMIENTO DE OBJETIVOS
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("2. Planeación y Establecimiento de Objetivos (Marco SMART & Técnica de Ventas)")
@@ -912,44 +904,45 @@ st.markdown("<span style='color: #B7BCC9;'>Evaluación rigurosa de los objetivos
 st.markdown("---")
 
 df_obj_eval = df_unique.copy()
-df_obj_eval['Obj_Text'] = df_obj_eval[col_obj].fillna('').astype(str).str.strip()
+df_obj_eval["Obj_Text"] = df_obj_eval[col_obj].fillna("").astype(str).str.strip()
 
-palabras_prohibidas_obj = ['', '-', 'nan', 'none', 'nat', '0', 'ok', 'bien']
-palabras_actividades = ['entregar', 'visitar', 'saludar', 'llamar', 'dejar', 'muestra', 'material', 'obsequio']
+palabras_prohibidas_obj = ["", "-", "nan", "none", "nat", "0", "ok", "bien"]
+palabras_actividades = ["entregar", "visitar", "saludar", "llamar", "dejar", "muestra", "material", "obsequio"]
+
 
 def evaluar_smart_detallado(txt):
     t_low = txt.lower()
     if t_low in palabras_prohibidas_obj or len(txt) < 8:
         return 0, "No Definido / Vacío", "El objetivo no contiene información válida."
-    
+
     puntos = 0
     detalles = []
-    
-    if any(w in t_low for w in ['producto', 'estudio', 'portafolio', 'tratamiento', 'dosis', 'pacientes', 'protocolo', 'receta', 'prescrip']):
+
+    if any(w in t_low for w in ["producto", "estudio", "portafolio", "tratamiento", "dosis", "pacientes", "protocolo", "receta", "prescrip"]):
         puntos += 1
         detalles.append("S(+)")
     else:
         detalles.append("S(-)")
-        
-    if any(w in t_low for w in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'aumentar', 'incrementar', 'reducir', 'veces', 'pacientes', 'semanales', 'mensuales']):
+
+    if any(w in t_low for w in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "aumentar", "incrementar", "reducir", "veces", "pacientes", "semanales", "mensuales"]):
         puntos += 1
         detalles.append("M(+)")
     else:
         detalles.append("M(-)")
-        
+
     if not any(t_low.startswith(act) for act in palabras_actividades):
         puntos += 1
         detalles.append("A(+)")
     else:
         detalles.append("A(-) [Confunde Actividad Logística]")
-        
-    if any(w in t_low for w in ['iniciar', 'reiniciar', 'aumentar', 'sostener', 'mantener', 'reemplazar', 'posicionar', 'evaluar', 'prescripción', 'uso', 'guía', 'institucional']):
+
+    if any(w in t_low for w in ["iniciar", "reiniciar", "aumentar", "sostener", "mantener", "reemplazar", "posicionar", "evaluar", "prescripción", "uso", "guía", "institucional"]):
         puntos += 1
         detalles.append("R(+)")
     else:
         detalles.append("R(-)")
-        
-    if any(w in t_low for w in ['próxima visita', 'proxima visita', 'mes', 'trimestre', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre', 'fecha', 'próximo']):
+
+    if any(w in t_low for w in ["próxima visita", "proxima visita", "mes", "trimestre", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre", "fecha", "próximo"]):
         puntos += 1
         detalles.append("T(+)")
     else:
@@ -961,62 +954,72 @@ def evaluar_smart_detallado(txt):
         nivel = "3-4 Puntos: Aceptable"
     else:
         nivel = "5 Puntos: Excelente (SMART)"
-        
+
     return puntos, nivel, ", ".join(detalles)
 
-res_smart = df_obj_eval['Obj_Text'].apply(evaluar_smart_detallado)
-df_obj_eval['Smart_Puntaje'] = [r[0] for r in res_smart]
-df_obj_eval['Smart_Nivel'] = [r[1] for r in res_smart]
-df_obj_eval['Smart_Detalle'] = [r[2] for r in res_smart]
+
+res_smart = df_obj_eval["Obj_Text"].apply(evaluar_smart_detallado)
+df_obj_eval["Smart_Puntaje"] = [r[0] for r in res_smart]
+df_obj_eval["Smart_Nivel"] = [r[1] for r in res_smart]
+df_obj_eval["Smart_Detalle"] = [r[2] for r in res_smart]
 
 total_obj_eval = len(df_obj_eval)
-excelente_smart = len(df_obj_eval[df_obj_eval['Smart_Puntaje'] == 5])
-bajo_smart = len(df_obj_eval[df_obj_eval['Smart_Puntaje'] <= 2])
+excelente_smart = len(df_obj_eval[df_obj_eval["Smart_Puntaje"] == 5])
+bajo_smart = len(df_obj_eval[df_obj_eval["Smart_Puntaje"] <= 2])
 
 om1, om2, om3 = st.columns(3)
 with om1:
     render_kpi_card("Visitas Evaluadas (Objetivos)", f"{total_obj_eval:,}", "100.0%", connotacion="positiva")
 with om2:
-    render_kpi_card("Objetivos Excelentes (SMART)", f"{excelente_smart:,}", f"{(excelente_smart/total_obj_eval*100 if total_obj_eval>0 else 0):.1f}%", connotacion="positiva")
+    render_kpi_card(
+        "Objetivos Excelentes (SMART)",
+        f"{excelente_smart:,}",
+        f"{(excelente_smart / total_obj_eval * 100 if total_obj_eval > 0 else 0):.1f}%",
+        connotacion="positiva",
+    )
 with om3:
-    render_kpi_card("Objetivos Bajo", f"{bajo_smart:,}", f"{(bajo_smart/total_obj_eval*100 if total_obj_eval>0 else 0):.1f}%", connotacion="negativa")
+    render_kpi_card(
+        "Objetivos Bajo",
+        f"{bajo_smart:,}",
+        f"{(bajo_smart / total_obj_eval * 100 if total_obj_eval > 0 else 0):.1f}%",
+        connotacion="negativa",
+    )
 st.markdown("---")
 
-df_smart_counts = df_obj_eval['Smart_Nivel'].value_counts().reset_index()
-df_smart_counts.columns = ['Smart_Nivel', 'Total']
+df_smart_counts = df_obj_eval["Smart_Nivel"].value_counts().reset_index()
+df_smart_counts.columns = ["Smart_Nivel", "Total"]
 
 color_map_smart = {
-    '5 Puntos: Excelente (SMART)': '#2ECC71', 
-    '3-4 Puntos: Aceptable': '#3DD6FF', 
-    '0-2 Puntos: Bajo': '#FF2A85',
-    'No Definido / Vacío': '#B7BCC9'
+    "5 Puntos: Excelente (SMART)": "#2ECC71",
+    "3-4 Puntos: Aceptable": "#3DD6FF",
+    "0-2 Puntos: Bajo": "#FF2A85",
+    "No Definido / Vacío": "#B7BCC9",
 }
 
 fig_smart_pie = px.pie(
-    df_smart_counts, names='Smart_Nivel', values='Total',
-    hole=0.5, template='plotly_dark',
+    df_smart_counts,
+    names="Smart_Nivel",
+    values="Total",
+    hole=0.5,
+    template="plotly_dark",
     title="<b>Distribución Global de Niveles SMART en Objetivos</b>",
-    color='Smart_Nivel', color_discrete_map=color_map_smart
+    color="Smart_Nivel",
+    color_discrete_map=color_map_smart,
 )
 fig_smart_pie.update_traces(
     textposition="inside",
     textinfo="percent",
-    textfont=dict(size=15, color="black"),
     insidetextorientation="horizontal",
 )
 fig_smart_pie.update_layout(
-    paper_bgcolor='rgba(0,0,0,0)',
-    plot_bgcolor='rgba(0,0,0,0)',
-    height=450,
-    font=dict(size=14, color='black'),
-    legend=dict(
-        font=dict(size=14, color='white'),
-        title=dict(font=dict(size=15, color='white')),
-    ),
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    font=dict(color="white"),
+    legend=dict(font=dict(color="white")),
 )
+fig_smart_pie = apply_chart_style(fig_smart_pie, "smart_dona", show_legend=True)
 st.plotly_chart(fig_smart_pie, use_container_width=True)
 
-# --- GRÁFICA DE BARRAS APILADAS: NIVELES SMART POR REPRESENTANTE ---
 if col_rep and col_rep in df_obj_eval.columns:
     _df_rep_smart = df_obj_eval.copy()
     _df_rep_smart["_Rep_Smart_Bar"] = _df_rep_smart[col_rep].fillna("Sin Representante").astype(str).str.strip()
@@ -1048,11 +1051,6 @@ if col_rep and col_rep in df_obj_eval.columns:
         axis=1,
     )
 
-    # Ordenar representantes de mayor a menor nivel SMART:
-    # 1) % 5 Puntos: Excelente (SMART)
-    # 2) % 3-4 Puntos: Aceptable
-    # 3) Menor % de 0-2 Puntos: Bajo y No Definido
-    # En Plotly horizontal, el último elemento de category_orders aparece arriba
     _piv_ord = pd.crosstab(_df_rep_smart["_Rep_Smart_Bar"], _df_rep_smart["Smart_Nivel"], normalize="index") * 100
     for _niv in orden_niveles_smart:
         if _niv not in _piv_ord.columns:
@@ -1209,30 +1207,31 @@ with st.expander("Ver detalle completo de auditoría de objetivos SMART (por Vis
     else:
         st.info("No hay visitas únicas que coincidan con esa combinación de filtros.")
 
-
 # ==========================================
-# SECCIÓN 1.1: MANEJO DE LA ACTITUD Y CIERRE (COPY-PASTE EN OBJETIVOS)
+# SECCIÓN 2.1: COPY-PASTE EN OBJETIVOS
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("2.1. Objetivos, índice de Copy-Paste")
 st.markdown("<span style='color: #B7BCC9;'>Control de repetición de objetivos (Copy-Paste).</span>", unsafe_allow_html=True)
 st.markdown("---")
 
-df_unique['Obj_Clean'] = df_unique[col_obj].fillna('').astype(str).str.strip().str.lower()
-df_unique['Rep_Obj_Count'] = df_unique.groupby([col_rep, 'Obj_Clean'])[col_visita].transform('count')
+df_unique["Obj_Clean"] = df_unique[col_obj].fillna("").astype(str).str.strip().str.lower()
+df_unique["Rep_Obj_Count"] = df_unique.groupby([col_rep, "Obj_Clean"])[col_visita].transform("count")
 
-palabras_prohibidas_rep = ['', '-', 'nan', 'none', 'nat', '0', 'ok', 'bien']
+palabras_prohibidas_rep = ["", "-", "nan", "none", "nat", "0", "ok", "bien"]
+
 
 def check_objetivo_repetido(row):
-    obj = row['Obj_Clean']
-    if obj in palabras_prohibidas_rep or len(obj) < 6: 
+    obj = row["Obj_Clean"]
+    if obj in palabras_prohibidas_rep or len(obj) < 6:
         return False
-    return row['Rep_Obj_Count'] > 1
+    return row["Rep_Obj_Count"] > 1
 
-df_unique['Es_Obj_Repetido'] = df_unique.apply(check_objetivo_repetido, axis=1)
+
+df_unique["Es_Obj_Repetido"] = df_unique.apply(check_objetivo_repetido, axis=1)
 
 total_comentarios = len(df_unique)
-comentarios_repetidos = int(df_unique['Es_Obj_Repetido'].sum())
+comentarios_repetidos = int(df_unique["Es_Obj_Repetido"].sum())
 pct_copia = (comentarios_repetidos / total_comentarios * 100) if total_comentarios > 0 else 0
 
 ckpi1, ckpi2, ckpi3 = st.columns(3)
@@ -1245,45 +1244,57 @@ with ckpi3:
 st.markdown("---")
 
 rep_copia = df_unique.groupby(col_rep).agg(
-    Total_Visitas=(col_visita, 'count'), 
-    Comentarios_Repetidos=('Es_Obj_Repetido', lambda x: int(x.sum()))
+    Total_Visitas=(col_visita, "count"),
+    Comentarios_Repetidos=("Es_Obj_Repetido", lambda x: int(x.sum())),
 ).reset_index()
 
-rep_copia.columns = ['Representante', 'Total_Visitas', 'Objetivos_Repetidos']
-rep_copia['Pct_Copia'] = (rep_copia['Objetivos_Repetidos'] / rep_copia['Total_Visitas'] * 100).round(1)
-rep_copia = rep_copia.sort_values(by='Pct_Copia', ascending=True)
+rep_copia.columns = ["Representante", "Total_Visitas", "Objetivos_Repetidos"]
+rep_copia["Pct_Copia"] = (rep_copia["Objetivos_Repetidos"] / rep_copia["Total_Visitas"] * 100).round(1)
+rep_copia = rep_copia.sort_values(by="Pct_Copia", ascending=True)
 
-fig_bar_copia = px.bar(
-    rep_copia, x='Pct_Copia', y='Representante', text='Pct_Copia', template='plotly_dark',
-    title="<b>Índice de Copy-Paste en Objetivos (%) por Representante</b>",
-    color='Pct_Copia', color_continuous_scale=[[0.0, '#3DD6FF'], [0.4, '#7A2CFF'], [0.8, '#FF2A85'], [1.0, '#9B2C2C']],
-    range_color=[0, 100], orientation='h'
-)
-fig_bar_copia = apply_chart_style(fig_bar_copia, "objetivos_copypaste", show_legend=False)
 _cfg_copia = get_chart_cfg("objetivos_copypaste")
 _altura_copia = max(int(_cfg_copia["height"]), len(rep_copia) * 32)
+
+fig_bar_copia = px.bar(
+    rep_copia,
+    x="Pct_Copia",
+    y="Representante",
+    text="Pct_Copia",
+    template="plotly_dark",
+    title="<b>Índice de Copy-Paste en Objetivos (%) por Representante</b>",
+    color="Pct_Copia",
+    color_continuous_scale=[[0.0, "#3DD6FF"], [0.4, "#7A2CFF"], [0.8, "#FF2A85"], [1.0, "#9B2C2C"]],
+    range_color=[0, 100],
+    orientation="h",
+)
+fig_bar_copia = apply_chart_style(fig_bar_copia, "objetivos_copypaste", show_legend=False)
 fig_bar_copia.update_traces(
-    texttemplate='%{text:.1f}%',
-    textposition='outside',
+    texttemplate="%{text:.1f}%",
+    textposition="outside",
     cliponaxis=False,
     textfont=dict(size=int(_cfg_copia["label_size"]), color=_cfg_copia["label_color"]),
 )
 fig_bar_copia.update_layout(
-    paper_bgcolor='rgba(0,0,0,0)',
-    plot_bgcolor='rgba(0,0,0,0)',
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
     height=_altura_copia,
     xaxis=dict(title="Índice de Copy-Paste (%)", range=[0, 112]),
     yaxis=dict(title="Representante", dtick=1, tickfont=dict(size=12, color="white")),
     coloraxis_colorbar=dict(title="Copy-Paste (%)"),
-    font=dict(color='white'),
+    font=dict(color="white"),
     margin=dict(t=65, b=50, l=240, r=55),
 )
 st.plotly_chart(fig_bar_copia, use_container_width=True, key="chart_11_copypaste_objetivos")
 
+
 # ==========================================
-# SECCIÓN 2: PRESENTACIÓN DE BENEFICIOS (IMPACTOS Y AYUDAS VISUALES)
+# SECCIÓN 3: PRESENTACIÓN DE BENEFICIOS (IMPACTOS Y AYUDAS VISUALES)
 # ==========================================
 def render_bloque_2_beneficios():
+    fig_pie_prod_out = None
+    fig_av_linea_out = None
+    fig_bar_imp_out = None
+
     st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
     st.subheader("3. Ejecución en Campo: Presentación de Beneficios (Impactos y Ayudas Visuales)")
     st.markdown(
@@ -1313,10 +1324,9 @@ def render_bloque_2_beneficios():
             return _up_av
         return _buscar_archivo_av_en_disco()
 
-    # Procesamiento de datos para los 4 indicadores claves
     total_visitas_calc = (
         int(df_unique[col_visita].nunique())
-        if "col_visita" in globals() and col_visita and col_visita in df_unique.columns
+        if col_visita and col_visita in df_unique.columns
         else len(df_unique)
     )
 
@@ -1341,7 +1351,6 @@ def render_bloque_2_beneficios():
     impactos_promedio = round(total_impactos_calc / total_visitas_calc, 2) if total_visitas_calc > 0 else 0.0
     av_promedio = round(total_av_calc / total_visitas_calc, 2) if total_visitas_calc > 0 else 0.0
 
-    # Renderizado de los 4 cajones clave
     col_b1, col_b2, col_b3, col_b4 = st.columns(4)
     with col_b1:
         st.metric("Visitas Totales", f"{total_visitas_calc:,}")
@@ -1354,9 +1363,7 @@ def render_bloque_2_beneficios():
 
     st.markdown("---")
 
-    # ==========================================
-    # 1. TORTA CENTRADA: IMPACTOS POR PRODUCTO
-    # ==========================================
+    # 3.1. TORTA: IMPACTOS POR PRODUCTO
     st.markdown("### 3.1. Distribución Porcentual: Impactos por Producto")
     st.markdown(
         "<span style='color: #B7BCC9;'>Participación porcentual consolidada de los impactos promocionales por producto.</span>",
@@ -1436,35 +1443,24 @@ def render_bloque_2_beneficios():
                 df_pie_plot = df_pie_imp.copy()
 
             paleta_donas_av = [
-                "#00CC96",  # Esmeralda
-                "#FF2A85",  # Rojo / Fucsia
-                "#F39C12",  # Naranja
-                "#7A2CFF",  # Morado
-                "#00B8D9",  # Cian
-                "#FF6B6B",  # Coral
-                "#2962FF",  # Azul intenso
-                "#A3E635",  # Verde lima
-                "#E879F9",  # Lavanda / Orquídea
-                "#FACC15",  # Amarillo dorado
-                "#38BDF8",  # Celeste
-                "#FB7185",  # Rosa salmón
+                "#00CC96", "#FF2A85", "#F39C12", "#7A2CFF", "#00B8D9", "#FF6B6B",
+                "#2962FF", "#A3E635", "#E879F9", "#FACC15", "#38BDF8", "#FB7185",
             ]
 
             productos_ordenados = df_pie_plot["Producto"].tolist()
-            mapa_colores_prod = {}
-            for i, prod in enumerate(productos_ordenados):
-                if prod.startswith("Otros ("):
-                    mapa_colores_prod[prod] = "#64748B"
-                else:
-                    mapa_colores_prod[prod] = paleta_donas_av[i % len(paleta_donas_av)]
+            mapa_colores_prod = {
+                prod: ("#64748B" if prod.startswith("Otros (") else paleta_donas_av[i % len(paleta_donas_av)])
+                for i, prod in enumerate(productos_ordenados)
+            }
 
+            cfg_pie_prod = get_chart_cfg("impactos_producto_pie")
             fig_pie_prod = px.pie(
                 df_pie_plot,
                 names="Producto",
                 values="Impactos",
                 hole=0.44,
                 template="plotly_dark",
-                title="<b>Impactos por Producto</b>",
+                title=f"<b>{cfg_pie_prod['title']}</b>",
                 color="Producto",
                 color_discrete_map=mapa_colores_prod,
                 category_orders={"Producto": productos_ordenados},
@@ -1477,14 +1473,14 @@ def render_bloque_2_beneficios():
                 insidetextorientation="horizontal",
                 direction="clockwise",
                 rotation=90,
-                textfont=dict(color="white", size=13),
+                textfont=dict(color=cfg_pie_prod["label_color"], size=int(cfg_pie_prod["label_size"])),
                 pull=[0.02] * len(df_pie_plot),
                 hovertemplate="<b>%{label}</b><br>Impactos: %{value:,.0f}<br>Participación: %{percent}<extra></extra>",
             )
             fig_pie_prod.update_layout(
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                height=460,
+                height=int(cfg_pie_prod["height"]),
                 font=dict(color="white", size=12),
                 showlegend=True,
                 legend=dict(
@@ -1493,12 +1489,12 @@ def render_bloque_2_beneficios():
                     y=0.5,
                     xanchor="left",
                     x=0.68,
-                    font=dict(color="white", size=12),
+                    font=dict(color="white", size=int(cfg_pie_prod["legend_size"])),
                 ),
                 margin=dict(t=60, b=35, l=20, r=20),
             )
-            fig_pie_prod = apply_chart_style(fig_pie_prod, "sec2_beneficios_bloque", show_legend=True)
             st.plotly_chart(fig_pie_prod, use_container_width=True, key="chart_dona_impactos_prod")
+            fig_pie_prod_out = fig_pie_prod
         except Exception as e:
             st.error(f"Error en torta de impactos: {e}")
     else:
@@ -1506,9 +1502,7 @@ def render_bloque_2_beneficios():
 
     st.markdown("---")
 
-    # ==========================================
-    # 2. BARRAS A ANCHO COMPLETO: USO DE AYUDAS VISUALES POR LÍNEA
-    # ==========================================
+    # 3.2. BARRAS: USO DE AYUDAS VISUALES POR LÍNEA
     st.markdown("### 3.2. Uso de Ayudas Visuales por Línea")
     st.markdown(
         "<span style='color: #B7BCC9;'>Proporción de visitas con y sin ayudas visuales en cada línea comercial.</span>",
@@ -1566,7 +1560,6 @@ def render_bloque_2_beneficios():
                 orden_lineas_av = df_av_grp["_Linea"].tolist()
 
                 fig_av_linea = go.Figure()
-
                 fig_av_linea.add_trace(
                     go.Bar(
                         y=df_av_grp["_Linea"],
@@ -1587,7 +1580,6 @@ def render_bloque_2_beneficios():
                         ),
                     )
                 )
-
                 fig_av_linea.add_trace(
                     go.Bar(
                         y=df_av_grp["_Linea"],
@@ -1599,13 +1591,9 @@ def render_bloque_2_beneficios():
                         textposition="inside",
                         insidetextanchor="middle",
                         textfont=dict(color="white", size=14),
-                        hovertemplate=(
-                            "<b>%{y}</b><br>"
-                            "Porcentaje sin AV: %{x:.1f}%<extra></extra>"
-                        ),
+                        hovertemplate="<b>%{y}</b><br>Porcentaje sin AV: %{x:.1f}%<extra></extra>",
                     )
                 )
-
                 fig_av_linea.update_layout(
                     barmode="stack",
                     template="plotly_dark",
@@ -1624,6 +1612,7 @@ def render_bloque_2_beneficios():
                     title="<b>Porcentaje de Uso de Ayudas Visuales por Línea (%)</b>",
                 )
                 st.plotly_chart(fig_av_linea, use_container_width=True, key="chart_av_100_linea")
+                fig_av_linea_out = fig_av_linea
             else:
                 st.info("No hay visitas totales registradas por línea en el archivo de Ayudas Visuales.")
         except Exception as e:
@@ -1637,9 +1626,7 @@ def render_bloque_2_beneficios():
 
     st.markdown("---")
 
-    # ==========================================
-    # 3. BARRAS A ANCHO COMPLETO: IMPACTOS REALIZADOS VS ESPERADOS
-    # ==========================================
+    # 3.3. BARRAS: IMPACTOS REALIZADOS VS ESPERADOS
     st.markdown("### 3.3. Top Impactos Promocionales: Realizados vs Esperados")
     st.markdown(
         "<span style='color: #B7BCC9;'>Comparativa consolidada entre los impactos esperados y ejecutados por producto.</span>",
@@ -1664,8 +1651,8 @@ def render_bloque_2_beneficios():
                 if prod == "" or prod == "-" or prod.lower() == "total" or prod.lower().startswith("total "):
                     continue
 
-                esp_sum = 0
-                real_sum = 0
+                esp_sum = 0.0
+                real_sum = 0.0
                 for c_esp, c_real in zip(esp_cols, real_cols):
                     if c_esp < df_imp_raw.shape[1]:
                         val_esp = df_imp_raw.iloc[r, c_esp]
@@ -1684,23 +1671,20 @@ def render_bloque_2_beneficios():
 
                 if esp_sum > 0 or real_sum > 0:
                     if prod not in product_data:
-                        product_data[prod] = {"Esp": 0, "Real": 0}
+                        product_data[prod] = {"Esp": 0.0, "Real": 0.0}
                     product_data[prod]["Esp"] += esp_sum
                     product_data[prod]["Real"] += real_sum
 
             df_bar = pd.DataFrame.from_dict(product_data, orient="index").reset_index()
             df_bar.columns = ["Producto", "Esperados", "Real"]
-            df_bar["Brecha"] = df_bar["Esperados"] - df_bar["Real"]
-            df_bar["Brecha"] = df_bar["Brecha"].apply(lambda x: max(0, x))
+            df_bar["Brecha"] = (df_bar["Esperados"] - df_bar["Real"]).apply(lambda x: max(0.0, x))
             df_bar["Pct"] = (df_bar["Real"] / df_bar["Esperados"] * 100).fillna(0).round(1)
-
             df_bar = df_bar.sort_values(by="Esperados", ascending=True)
 
             df_bar["Texto_Real"] = df_bar["Real"].astype(int).astype(str) + " (" + df_bar["Pct"].astype(str) + "%)"
             df_bar["Texto_Total"] = df_bar["Esperados"].astype(int).astype(str)
 
             fig_bar_imp = go.Figure()
-
             fig_bar_imp.add_trace(
                 go.Bar(
                     y=df_bar["Producto"],
@@ -1713,7 +1697,6 @@ def render_bloque_2_beneficios():
                     textfont=dict(color="#0B132B", size=12),
                 )
             )
-
             fig_bar_imp.add_trace(
                 go.Bar(
                     y=df_bar["Producto"],
@@ -1727,7 +1710,6 @@ def render_bloque_2_beneficios():
                     cliponaxis=False,
                 )
             )
-
             fig_bar_imp.update_layout(
                 template="plotly_dark",
                 paper_bgcolor="rgba(0,0,0,0)",
@@ -1741,57 +1723,66 @@ def render_bloque_2_beneficios():
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
             )
             st.plotly_chart(fig_bar_imp, use_container_width=True, key="chart_bar_impactos_real_esp")
-
+            fig_bar_imp_out = fig_bar_imp
         except Exception as e:
             st.error(f"Error al procesar el gráfico de impactos: {e}")
     else:
         st.info("💡 Carga el archivo de Impactos Promocionales en la barra lateral para ver esta comparativa.")
 
+    return fig_pie_prod_out, fig_av_linea_out, fig_bar_imp_out
 
+
+fig_pie_prod = None
+fig_av_linea = None
+fig_bar_imp = None
 if get_chart_cfg("sec2_beneficios_bloque").get("visible", True):
-    render_bloque_2_beneficios()
+    fig_pie_prod, fig_av_linea, fig_bar_imp = render_bloque_2_beneficios()
 
-
-# SECCIÓN 3: ACTITUD FRENTE AL PORTAFOLIO Y ADOPCIÓN
+# ==========================================
+# SECCIÓN 4: ACTITUD FRENTE AL PORTAFOLIO Y ADOPCIÓN
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("4. Actitud frente al Portafolio y Nivel de Adopción")
 st.markdown("<span style='color: #B7BCC9;'>Contraste entre la receptividad médica cualitativa y el nivel de adopción de la categorización actual.</span>", unsafe_allow_html=True)
 st.markdown("---")
 
-col_impacto = buscar_columna(df_visitas, ['Comentario de Impacto', 'Comentario impacto', 'Comentario', 'Impacto'])
-col_prod_visita = buscar_columna(df_visitas, ['Impactos', 'Producto', 'Producto promocionado', 'Marca'])
+_df_s4_base = df_filtered if len(df_filtered) > 0 else df_visitas
+_df_s4_uniq = df_unique if len(df_unique) > 0 else _df_s4_base
 
-if col_impacto and col_impacto in df_visitas.columns:
+col_impacto = buscar_columna(_df_s4_base, ["Comentario de Impacto", "Comentario impacto", "Comentario", "Impacto"])
+col_prod_visita = buscar_columna(_df_s4_base, ["Impactos", "Producto", "Producto promocionado", "Marca"])
 
-    # --- CONTRASTE DE DOS TORTAS LADO A LADO ---
+fig_pie_actitud = None
+fig_pie_adop = None
+fig_stack_100 = None
+
+if col_impacto and col_impacto in _df_s4_base.columns:
     col_t1, col_t2 = st.columns(2)
 
-    # Torta 1: Actitud del Médico
     with col_t1:
-        df_actitud_eval = df_visitas.drop_duplicates(subset=[col_visita]).copy() if col_visita in df_visitas.columns else df_visitas.copy()
-        df_actitud_eval['Comentario_Clean'] = df_actitud_eval[col_impacto].fillna('Sin sondeo').astype(str).str.strip()
-        df_actitud_eval['Comentario_Clean'] = df_actitud_eval['Comentario_Clean'].replace(['-', '', 'nan', 'none', 'NaN', 'NAN'], 'Sin sondeo')
+        df_actitud_eval = _df_s4_uniq.copy()
+        df_actitud_eval["Comentario_Clean"] = (
+            df_actitud_eval[col_impacto]
+            .fillna("Sin sondeo")
+            .astype(str)
+            .str.strip()
+            .replace(["-", "", "nan", "none", "NaN", "NAN"], "Sin sondeo")
+        )
 
-        df_act_counts = df_actitud_eval['Comentario_Clean'].value_counts().reset_index()
-        df_act_counts.columns = ['Comentario_Impacto', 'Total']
+        df_act_counts = df_actitud_eval["Comentario_Clean"].value_counts().reset_index()
+        df_act_counts.columns = ["Comentario_Impacto", "Total"]
 
         if len(df_act_counts) > 7:
             top_n = 6
             df_top = df_act_counts.head(top_n)
-            otros_sum = df_act_counts.iloc[top_n:]['Total'].sum()
-            df_act_counts = pd.concat([df_top, pd.DataFrame([{'Comentario_Impacto': 'Otros / Varios', 'Total': otros_sum}])], ignore_index=True)
+            otros_sum = df_act_counts.iloc[top_n:]["Total"].sum()
+            df_act_counts = pd.concat(
+                [df_top, pd.DataFrame([{"Comentario_Impacto": "Otros / Varios", "Total": otros_sum}])],
+                ignore_index=True,
+            )
 
-        paleta_actitud = [
-            "#00CC96",  # Esmeralda
-            "#FF2A85",  # Rojo / Fucsia
-            "#F39C12",  # Naranja
-            "#7A2CFF",  # Morado
-            "#00B8D9",  # Cian
-            "#FF6B6B",  # Coral
-            "#2962FF",  # Azul intenso
-        ]
-        actitudes_unicas = list(dict.fromkeys(df_act_counts['Comentario_Impacto'].astype(str).str.strip().tolist()))
+        paleta_actitud = ["#00CC96", "#FF2A85", "#F39C12", "#7A2CFF", "#00B8D9", "#FF6B6B", "#2962FF"]
+        actitudes_unicas = list(dict.fromkeys(df_act_counts["Comentario_Impacto"].astype(str).str.strip().tolist()))
         mapa_colores_actitud = {
             act: paleta_actitud[i % len(paleta_actitud)]
             for i, act in enumerate(actitudes_unicas)
@@ -1799,32 +1790,32 @@ if col_impacto and col_impacto in df_visitas.columns:
 
         fig_pie_actitud = px.pie(
             df_act_counts,
-            names='Comentario_Impacto',
-            values='Total',
+            names="Comentario_Impacto",
+            values="Total",
             hole=0.42,
-            template='plotly_dark',
+            template="plotly_dark",
             title="<b>Actitud del Médico (General)</b>",
-            color='Comentario_Impacto',
+            color="Comentario_Impacto",
             color_discrete_map=mapa_colores_actitud,
             category_orders={"Comentario_Impacto": actitudes_unicas},
         )
         fig_pie_actitud.update_traces(
             sort=False,
             domain=dict(x=[0.0, 0.68], y=[0.08, 0.92]),
-            textposition='inside',
-            textinfo='percent',
-            insidetextorientation='horizontal',
-            direction='clockwise',
+            textposition="inside",
+            textinfo="percent",
+            insidetextorientation="horizontal",
+            direction="clockwise",
             rotation=90,
-            textfont=dict(color='black', size=15),
+            textfont=dict(color="black", size=15),
             pull=[0.02] * len(df_act_counts),
             hovertemplate="<b>%{label}</b><br>Visitas: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
         )
         fig_pie_actitud.update_layout(
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
             height=450,
-            font=dict(color='white', size=12),
+            font=dict(color="white", size=12),
             showlegend=True,
             legend=dict(
                 orientation="v",
@@ -1832,20 +1823,23 @@ if col_impacto and col_impacto in df_visitas.columns:
                 y=0.5,
                 xanchor="left",
                 x=0.72,
-                font=dict(color='white', size=12),
+                font=dict(color="white", size=12),
             ),
             margin=dict(t=55, b=30, l=15, r=20),
         )
         st.plotly_chart(fig_pie_actitud, use_container_width=True, key="chart_dona_actitud_medico")
 
-    # Torta 2: Nivel de Adopción (Panel Actual - Reclasificado y Ordenado)
     with col_t2:
-        path_panel = uploaded_panel if uploaded_panel is not None else ('Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx' if os.path.exists('Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx') else None)
+        path_panel = uploaded_panel if uploaded_panel is not None else (
+            "Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx"
+            if os.path.exists("Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx")
+            else None
+        )
 
         df_panel_loaded = None
         if path_panel is not None:
             try:
-                if hasattr(path_panel, 'seek'):
+                if hasattr(path_panel, "seek"):
                     path_panel.seek(0)
                 df_panel_loaded = pd.read_excel(path_panel, header=10)
             except Exception:
@@ -1855,7 +1849,7 @@ if col_impacto and col_impacto in df_visitas.columns:
             col_adop = None
             for c in df_panel_loaded.columns:
                 val_sample = str(df_panel_loaded[c].iloc[0]).strip().lower() if len(df_panel_loaded) > 0 else ""
-                if 'nivel de adopción' in str(c).lower() or 'adopción' in str(c).lower() or 'nivel' in val_sample:
+                if "nivel de adopción" in str(c).lower() or "adopción" in str(c).lower() or "nivel" in val_sample:
                     col_adop = c
                     break
             if col_adop is None and len(df_panel_loaded.columns) >= 15:
@@ -1866,66 +1860,66 @@ if col_impacto and col_impacto in df_visitas.columns:
 
                 def limpiar_adopcion(val):
                     v = str(val).strip().lower()
-                    if v in ['top', 'alto']:
-                        return 'Alto'
-                    elif v in ['medio']:
-                        return 'Medio'
-                    elif v in ['bajo']:
-                        return 'Bajo'
-                    elif 'institucional' in v:
-                        return 'Institucional'
-                    else:
-                        return 'Sin Categoría'
+                    if v in ["top", "alto"]:
+                        return "Alto"
+                    if v == "medio":
+                        return "Medio"
+                    if v == "bajo":
+                        return "Bajo"
+                    if "institucional" in v:
+                        return "Institucional"
+                    return "Sin Categoría"
 
-                df_panel_clean['Adopcion_Clean'] = df_panel_clean[col_adop].apply(limpiar_adopcion)
-
-                orden_categorias = ['Alto', 'Medio', 'Bajo', 'Institucional', 'Sin Categoría']
+                df_panel_clean["Adopcion_Clean"] = df_panel_clean[col_adop].apply(limpiar_adopcion)
+                orden_categorias = ["Alto", "Medio", "Bajo", "Institucional", "Sin Categoría"]
                 df_adop_counts = (
-                    df_panel_clean['Adopcion_Clean']
+                    df_panel_clean["Adopcion_Clean"]
                     .value_counts()
                     .reindex(orden_categorias, fill_value=0)
                     .reset_index()
                 )
-                df_adop_counts.columns = ['Nivel_Adopcion', 'Total']
-                df_adop_counts['Nivel_Adopcion'] = pd.Categorical(df_adop_counts['Nivel_Adopcion'], categories=orden_categorias, ordered=True)
-                df_adop_counts = df_adop_counts.sort_values('Nivel_Adopcion').reset_index(drop=True)
+                df_adop_counts.columns = ["Nivel_Adopcion", "Total"]
+                df_adop_counts["Nivel_Adopcion"] = pd.Categorical(
+                    df_adop_counts["Nivel_Adopcion"], categories=orden_categorias, ordered=True
+                )
+                df_adop_counts = df_adop_counts.sort_values("Nivel_Adopcion").reset_index(drop=True)
 
                 mapa_colores_adop = {
-                    'Alto': '#00CC96',
-                    'Medio': '#F39C12',
-                    'Bajo': '#FF2A85',
-                    'Institucional': '#8B5CF6',
-                    'Sin Categoría': '#B7BCC9',
+                    "Alto": "#00CC96",
+                    "Medio": "#F39C12",
+                    "Bajo": "#FF2A85",
+                    "Institucional": "#8B5CF6",
+                    "Sin Categoría": "#B7BCC9",
                 }
 
                 fig_pie_adop = px.pie(
                     df_adop_counts,
-                    names='Nivel_Adopcion',
-                    values='Total',
+                    names="Nivel_Adopcion",
+                    values="Total",
                     hole=0.42,
-                    template='plotly_dark',
+                    template="plotly_dark",
                     title="<b>Nivel de Adopción (Panel Actual)</b>",
-                    color='Nivel_Adopcion',
+                    color="Nivel_Adopcion",
                     color_discrete_map=mapa_colores_adop,
                     category_orders={"Nivel_Adopcion": orden_categorias},
                 )
                 fig_pie_adop.update_traces(
                     sort=False,
                     domain=dict(x=[0.0, 0.68], y=[0.08, 0.92]),
-                    textposition='inside',
-                    textinfo='percent',
-                    insidetextorientation='horizontal',
-                    direction='clockwise',
+                    textposition="inside",
+                    textinfo="percent",
+                    insidetextorientation="horizontal",
+                    direction="clockwise",
                     rotation=90,
-                    textfont=dict(color='black', size=15),
+                    textfont=dict(color="black", size=15),
                     pull=[0.02] * len(df_adop_counts),
                     hovertemplate="<b>%{label}</b><br>Contactos: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
                 )
                 fig_pie_adop.update_layout(
-                    paper_bgcolor='rgba(0,0,0,0)',
-                    plot_bgcolor='rgba(0,0,0,0)',
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
                     height=450,
-                    font=dict(color='white', size=12),
+                    font=dict(color="white", size=12),
                     showlegend=True,
                     legend=dict(
                         orientation="v",
@@ -1933,7 +1927,7 @@ if col_impacto and col_impacto in df_visitas.columns:
                         y=0.5,
                         xanchor="left",
                         x=0.72,
-                        font=dict(color='white', size=12),
+                        font=dict(color="white", size=12),
                     ),
                     margin=dict(t=55, b=30, l=15, r=20),
                 )
@@ -1942,32 +1936,35 @@ if col_impacto and col_impacto in df_visitas.columns:
                 st.info("💡 No se encontró la columna de Nivel de Adopción en el archivo cargado.")
         else:
             st.info("💡 Por favor cargue el archivo de Consulta Detallada de Contactos en la barra lateral.")
-# --- GRÁFICA DE BARRAS HORIZONTALES APILADAS AL 100% (ORDENADAS POR ESPERADOS) ---
-if col_impacto and col_impacto in df_visitas.columns:
+
     st.markdown("### 4.1. 📊 Distribución Porcentual de Actitud por Producto")
     st.markdown("<span style='color: #B7BCC9;'>Comparativa 100% apilada ordenada por volumen de Impactos Esperados.</span>", unsafe_allow_html=True)
 
-    if col_prod_visita and col_prod_visita in df_visitas.columns:
-        df_bar_data = df_visitas.copy()
+    if col_prod_visita and col_prod_visita in _df_s4_base.columns:
+        df_bar_data = _df_s4_base.copy()
         df_bar_data[col_prod_visita] = df_bar_data[col_prod_visita].astype(str).str.strip()
-        df_bar_data = df_bar_data[~df_bar_data[col_prod_visita].isin(['', '-'])]
+        df_bar_data = df_bar_data[~df_bar_data[col_prod_visita].isin(["", "-"])]
 
-        df_bar_data['Comentario_Clean'] = df_bar_data[col_impacto].fillna('Sin sondeo').astype(str).str.strip()
-        df_bar_data['Comentario_Clean'] = df_bar_data['Comentario_Clean'].replace(['-', '', 'nan', 'none', 'NaN', 'NAN'], 'Sin sondeo')
+        df_bar_data["Comentario_Clean"] = (
+            df_bar_data[col_impacto]
+            .fillna("Sin sondeo")
+            .astype(str)
+            .str.strip()
+            .replace(["-", "", "nan", "none", "NaN", "NAN"], "Sin sondeo")
+        )
 
-        df_pivot = pd.crosstab(df_bar_data[col_prod_visita], df_bar_data['Comentario_Clean'], normalize='index') * 100
+        df_pivot = pd.crosstab(df_bar_data[col_prod_visita], df_bar_data["Comentario_Clean"], normalize="index") * 100
         df_pivot = df_pivot.reset_index()
 
-        # Ordenar por impactos esperados
-        path_imp = (
-            uploaded_impactos
-            if "uploaded_impactos" in locals() and uploaded_impactos is not None
-            else ('Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx' if os.path.exists('Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx') else None)
+        path_imp = uploaded_impactos if uploaded_impactos is not None else (
+            "Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx"
+            if os.path.exists("Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx")
+            else None
         )
 
         if path_imp is not None:
             try:
-                if hasattr(path_imp, 'seek'):
+                if hasattr(path_imp, "seek"):
                     path_imp.seek(0)
                 df_imp_raw = pd.read_excel(path_imp, header=None)
                 esp_cols = [2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38]
@@ -1977,52 +1974,66 @@ if col_impacto and col_impacto in df_visitas.columns:
                     if pd.isna(prod):
                         continue
                     prod = str(prod).strip()
-                    if prod in ['', '-'] or prod.lower() == 'total' or prod.lower().startswith('total '):
+                    if prod in ["", "-"] or prod.lower() == "total" or prod.lower().startswith("total "):
                         continue
                     esp_sum = sum(
                         float(df_imp_raw.iloc[r, c])
                         for c in esp_cols
-                        if pd.notna(df_imp_raw.iloc[r, c]) and df_imp_raw.iloc[r, c] != '-'
+                        if pd.notna(df_imp_raw.iloc[r, c]) and df_imp_raw.iloc[r, c] != "-"
                     )
                     if esp_sum > 0:
                         prod_esp[prod] = prod_esp.get(prod, 0) + esp_sum
 
                 sorted_prods = sorted(prod_esp.keys(), key=lambda x: prod_esp[x])
-                df_pivot['order'] = df_pivot[col_prod_visita].map(lambda x: sorted_prods.index(x) if x in sorted_prods else 999)
-                df_pivot = df_pivot.sort_values(by='order').drop(columns=['order'])
+                df_pivot["order"] = df_pivot[col_prod_visita].map(
+                    lambda x: sorted_prods.index(x) if x in sorted_prods else 999
+                )
+                df_pivot = df_pivot.sort_values(by="order").drop(columns=["order"])
             except Exception:
                 pass
 
+        _cfg_act_100 = get_chart_cfg("actitud_producto_100")
         fig_stack_100 = go.Figure()
         for col_name in df_pivot.columns:
             if col_name != col_prod_visita:
                 _vals_pct = df_pivot[col_name].fillna(0.0)
-                fig_stack_100.add_trace(go.Bar(
-                    y=df_pivot[col_prod_visita],
-                    x=_vals_pct,
-                    name=col_name,
-                    orientation='h',
-                    text=[f"{v:.1f}%" if v >= 4.0 else "" for v in _vals_pct],
-                    textposition='inside',
-                    insidetextanchor='middle',
-                    textfont=dict(size=15, color='black'),
-                ))
+                fig_stack_100.add_trace(
+                    go.Bar(
+                        y=df_pivot[col_prod_visita],
+                        x=_vals_pct,
+                        name=col_name,
+                        orientation="h",
+                        text=[f"{v:.1f}%" if v >= 4.0 else "" for v in _vals_pct],
+                        textposition="inside",
+                        insidetextanchor="middle",
+                        textfont=dict(size=int(_cfg_act_100["label_size"]), color=_cfg_act_100["label_color"]),
+                    )
+                )
 
-        fig_stack_100 = apply_chart_style(fig_stack_100, "actitud_producto_100", show_legend=True)
-        _cfg_act_100 = get_chart_cfg("actitud_producto_100")
-        fig_stack_100.update_traces(
-            textfont=dict(size=int(_cfg_act_100["label_size"]), color=_cfg_act_100["label_color"])
-        )
         fig_stack_100.update_layout(
-            barmode='stack',
-            template='plotly_dark',
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
+            barmode="stack",
+            template="plotly_dark",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            title=dict(text=f"<b>{_cfg_act_100['title']}</b>"),
             height=max(int(_cfg_act_100["height"]), len(df_pivot) * 38),
             xaxis=dict(title="Porcentaje (%)", range=[0, 100]),
-            yaxis=dict(title="Producto", dtick=1, categoryorder='array', categoryarray=df_pivot[col_prod_visita].tolist()),
-            font=dict(color='white', size=13),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=int(_cfg_act_100["legend_size"]))),
+            yaxis=dict(
+                title="Producto",
+                dtick=1,
+                categoryorder="array",
+                categoryarray=df_pivot[col_prod_visita].tolist(),
+            ),
+            font=dict(color="white", size=13),
+            showlegend=True,
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=1.02,
+                xanchor="right",
+                x=1,
+                font=dict(size=int(_cfg_act_100["legend_size"])),
+            ),
         )
         st.plotly_chart(fig_stack_100, use_container_width=True, key="chart_dist_actitud_producto_100")
     else:
@@ -2031,18 +2042,24 @@ else:
     st.warning("⚠️ No se encontró la columna 'Comentario de Impacto' en el archivo de visitas cargado.")
 
 # ==========================================
-# SECCIÓN 4: MANEJO DE LA ACTITUD, PROPUESTA Y CIERRE
+# SECCIÓN 5: MANEJO TÁCTICO: MATERIAL PROMOCIONAL Y COMPROMISOS
 # ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("5. Manejo Táctico: Material Promocional y Compromisos")
 st.markdown("<span style='color: #B7BCC9;'>Evaluación táctica de la entrega de elementos promocionales frente a la categorización del panel y la receptividad médica.</span>", unsafe_allow_html=True)
 st.markdown("---")
 
-if df_visitas is not None:
-    
-    # ------------------------------------------
-    # 4.1. Torta: % Panel Visitado con Elemento Promocional
-    # ------------------------------------------
+fig_promo_pie = None
+fig_bar_cat = None
+fig_act_promo_100 = None
+fig_comp_pie = None
+fig_rep_comp = None
+fig_tipo_pie = None
+
+_df_s5_base = df_filtered if len(df_filtered) > 0 else df_visitas
+_df_s5_uniq = df_unique if len(df_unique) > 0 else _df_s5_base
+
+if _df_s5_base is not None and len(_df_s5_base) > 0:
     st.markdown("### 5.1. Cobertura de Elementos Promocionales en Visitas")
     st.markdown(
         "<span style='color: #B7BCC9;'>Proporción de visitas únicas que recibieron al menos un elemento o ayuda promocional.</span>",
@@ -2050,11 +2067,11 @@ if df_visitas is not None:
     )
 
     col_promo = buscar_columna(
-        df_visitas,
+        _df_s5_base,
         ["Elemento Promocional", "Promocional", "Material", "Ayuda Visual", "Entregó Material", "Material Entregado"],
     )
     col_id_visita_41 = buscar_columna(
-        df_visitas,
+        _df_s5_base,
         ["Cod. visita", "Código visita", "Cod visita", "Id visita", "ID Visita", "Visita única", "Visita"],
     )
 
@@ -2067,35 +2084,23 @@ if df_visitas is not None:
     }
 
     with col_mock_torta:
-        if col_promo and col_promo in df_visitas.columns:
-            _df_base_41 = df_filtered if "df_filtered" in locals() and df_filtered is not None else df_visitas
-
+        if col_promo and col_promo in _df_s5_base.columns:
             def _es_promo_valido(val):
-                return pd.notna(val) and str(val).strip().lower() not in ["", "-", "0", "nan", "none", "no", "sin material"]
+                return pd.notna(val) and str(val).strip().lower() not in [
+                    "", "-", "0", "nan", "none", "no", "sin material"
+                ]
 
-            _df_41_work = _df_base_41.copy()
+            _df_41_work = _df_s5_base.copy()
             _df_41_work["_Tiene_Promo_Bool"] = _df_41_work[col_promo].apply(_es_promo_valido)
 
-            if "df_unique" in locals() and df_unique is not None and len(df_unique) > 0:
-                _df_41_uniq = df_unique.copy()
-                if col_id_visita_41 and col_id_visita_41 in _df_41_work.columns and col_id_visita_41 in _df_41_uniq.columns:
-                    ids_con_promo = set(
-                        _df_41_work.loc[_df_41_work["_Tiene_Promo_Bool"], col_id_visita_41].dropna()
-                    )
-                    _df_41_uniq["_Tiene_Promo_Bool"] = _df_41_uniq[col_id_visita_41].isin(ids_con_promo)
-                elif col_promo in _df_41_uniq.columns:
-                    _df_41_uniq["_Tiene_Promo_Bool"] = _df_41_uniq[col_promo].apply(_es_promo_valido)
-                else:
-                    _df_41_uniq["_Tiene_Promo_Bool"] = False
+            _df_41_uniq = _df_s5_uniq.copy()
+            if col_id_visita_41 and col_id_visita_41 in _df_41_work.columns and col_id_visita_41 in _df_41_uniq.columns:
+                ids_con_promo = set(_df_41_work.loc[_df_41_work["_Tiene_Promo_Bool"], col_id_visita_41].dropna())
+                _df_41_uniq["_Tiene_Promo_Bool"] = _df_41_uniq[col_id_visita_41].isin(ids_con_promo)
+            elif col_promo in _df_41_uniq.columns:
+                _df_41_uniq["_Tiene_Promo_Bool"] = _df_41_uniq[col_promo].apply(_es_promo_valido)
             else:
-                if col_id_visita_41 and col_id_visita_41 in _df_41_work.columns:
-                    ids_con_promo = set(
-                        _df_41_work.loc[_df_41_work["_Tiene_Promo_Bool"], col_id_visita_41].dropna()
-                    )
-                    _df_41_uniq = _df_41_work.drop_duplicates(subset=[col_id_visita_41]).copy()
-                    _df_41_uniq["_Tiene_Promo_Bool"] = _df_41_uniq[col_id_visita_41].isin(ids_con_promo)
-                else:
-                    _df_41_uniq = _df_41_work.drop_duplicates().copy()
+                _df_41_uniq["_Tiene_Promo_Bool"] = False
 
             _df_41_uniq["Tiene_Promo"] = _df_41_uniq["_Tiene_Promo_Bool"].apply(
                 lambda ok: "Con Elemento Promocional" if ok else "Sin Elemento Promocional"
@@ -2119,13 +2124,14 @@ if df_visitas is not None:
             pct_con_promo = f"{(cant_con_promo / total_promo * 100):.1f}%" if total_promo > 0 else "0.0%"
             pct_sin_promo = f"{(cant_sin_promo / total_promo * 100):.1f}%" if total_promo > 0 else "0.0%"
 
+            _cfg_41 = get_chart_cfg("promo_41_pie")
             fig_promo_pie = px.pie(
                 df_promo_counts,
                 names="Estado_Promo",
                 values="Total",
                 hole=0.42,
                 template="plotly_dark",
-                title="<b>Visitas Únicas con Entrega de Material Promocional</b>",
+                title=f"<b>{_cfg_41['title']}</b>",
                 color="Estado_Promo",
                 color_discrete_map=colores_promo,
                 category_orders={"Estado_Promo": orden_promo},
@@ -2138,14 +2144,14 @@ if df_visitas is not None:
                 insidetextorientation="horizontal",
                 direction="clockwise",
                 rotation=90,
-                textfont=dict(color="white", size=14),
+                textfont=dict(color=_cfg_41["label_color"], size=int(_cfg_41["label_size"])),
                 pull=[0.02] * len(df_promo_counts),
                 hovertemplate="<b>%{label}</b><br>Visitas: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
             )
             fig_promo_pie.update_layout(
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                height=430,
+                height=int(_cfg_41["height"]),
                 font=dict(color="white", size=12),
                 showlegend=True,
                 legend=dict(
@@ -2154,7 +2160,7 @@ if df_visitas is not None:
                     y=0.5,
                     xanchor="left",
                     x=0.72,
-                    font=dict(color="white", size=12),
+                    font=dict(color="white", size=int(_cfg_41["legend_size"])),
                 ),
                 margin=dict(t=55, b=35, l=15, r=20),
             )
@@ -2182,64 +2188,47 @@ if df_visitas is not None:
         )
 
     st.markdown("---")
-    
-    # ------------------------------------------
-    # 4.2. Barras Apiladas al 100% por Categoría del Panel
-    # ------------------------------------------
+
+    # 5.2. BARRAS APILADAS AL 100% POR CATEGORÍA DEL PANEL
     st.markdown("### 5.2. Entrega Promocional por Categoría del Panel")
     st.markdown(
         "<span style='color: #B7BCC9;'>Distribución porcentual de visitas únicas (Entregado vs. No Entregado) a lo largo de las categorías del panel.</span>",
         unsafe_allow_html=True,
     )
 
-    colores_42 = {
-        "Entregado": "#00CC96",
-        "No Entregado": "#FF2A85",
-    }
+    colores_42 = {"Entregado": "#00CC96", "No Entregado": "#FF2A85"}
     categorias_ordenadas = ["TOP", "AAA", "AA", "A", "BBB", "BB", "B", "CCC", "CC", "C", "SIN CATEGORÍA"]
 
     col_cat_panel = buscar_columna(
-        df_visitas,
+        _df_s5_base,
         ["Categoría Panel", "Categoria Panel", "Clasificación", "Segmento", "Categoría"],
     )
     col_id_visita_42 = buscar_columna(
-        df_visitas,
+        _df_s5_base,
         ["Cod. visita", "Código visita", "Cod visita", "Id visita", "ID Visita", "Visita única", "Visita"],
     )
 
     def _es_promo_valido_42(val):
-        return pd.notna(val) and str(val).strip().lower() not in ["", "-", "0", "nan", "none", "no", "sin material"]
+        return pd.notna(val) and str(val).strip().lower() not in [
+            "", "-", "0", "nan", "none", "no", "sin material"
+        ]
 
-    if col_cat_panel and col_cat_panel in df_visitas.columns:
-        _df_base_42 = df_filtered if "df_filtered" in locals() and df_filtered is not None else df_visitas
-        _df_42_work = _df_base_42.copy()
-
+    if col_cat_panel and col_cat_panel in _df_s5_base.columns:
+        _df_42_work = _df_s5_base.copy()
         _df_42_work["_Tiene_Promo_Bool"] = (
             _df_42_work[col_promo].apply(_es_promo_valido_42)
-            if ("col_promo" in locals() and col_promo and col_promo in _df_42_work.columns)
+            if (col_promo and col_promo in _df_42_work.columns)
             else False
         )
 
-        if "df_unique" in locals() and df_unique is not None and len(df_unique) > 0:
-            df_cat_data = df_unique.copy()
-            if col_id_visita_42 and col_id_visita_42 in _df_42_work.columns and col_id_visita_42 in df_cat_data.columns:
-                ids_con_promo_42 = set(
-                    _df_42_work.loc[_df_42_work["_Tiene_Promo_Bool"], col_id_visita_42].dropna()
-                )
-                df_cat_data["_Tiene_Promo_Bool"] = df_cat_data[col_id_visita_42].isin(ids_con_promo_42)
-            elif "col_promo" in locals() and col_promo and col_promo in df_cat_data.columns:
-                df_cat_data["_Tiene_Promo_Bool"] = df_cat_data[col_promo].apply(_es_promo_valido_42)
-            else:
-                df_cat_data["_Tiene_Promo_Bool"] = False
+        df_cat_data = _df_s5_uniq.copy()
+        if col_id_visita_42 and col_id_visita_42 in _df_42_work.columns and col_id_visita_42 in df_cat_data.columns:
+            ids_con_promo_42 = set(_df_42_work.loc[_df_42_work["_Tiene_Promo_Bool"], col_id_visita_42].dropna())
+            df_cat_data["_Tiene_Promo_Bool"] = df_cat_data[col_id_visita_42].isin(ids_con_promo_42)
+        elif col_promo and col_promo in df_cat_data.columns:
+            df_cat_data["_Tiene_Promo_Bool"] = df_cat_data[col_promo].apply(_es_promo_valido_42)
         else:
-            if col_id_visita_42 and col_id_visita_42 in _df_42_work.columns:
-                ids_con_promo_42 = set(
-                    _df_42_work.loc[_df_42_work["_Tiene_Promo_Bool"], col_id_visita_42].dropna()
-                )
-                df_cat_data = _df_42_work.drop_duplicates(subset=[col_id_visita_42]).copy()
-                df_cat_data["_Tiene_Promo_Bool"] = df_cat_data[col_id_visita_42].isin(ids_con_promo_42)
-            else:
-                df_cat_data = _df_42_work.drop_duplicates().copy()
+            df_cat_data["_Tiene_Promo_Bool"] = False
 
         if col_cat_panel in df_cat_data.columns:
             df_cat_data["Cat_Clean"] = (
@@ -2267,7 +2256,11 @@ if df_visitas is not None:
         cats_orden_final = [c for c in categorias_ordenadas if c in cats_presentes] + [
             c for c in cats_presentes if c not in categorias_ordenadas
         ]
+        _rank_map = {c: i for i, c in enumerate(cats_orden_final)}
+        df_cat_pivot["_rank"] = df_cat_pivot["Cat_Clean"].map(_rank_map)
+        df_cat_pivot = df_cat_pivot.sort_values("_rank").drop(columns=["_rank"]).reset_index(drop=True)
 
+        _cfg_42 = get_chart_cfg("promo_42_cat")
         fig_bar_cat = go.Figure()
         for estado_p in ["Entregado", "No Entregado"]:
             vals = df_cat_pivot[estado_p].round(1)
@@ -2282,7 +2275,7 @@ if df_visitas is not None:
                     text=txts,
                     textposition="inside",
                     insidetextanchor="middle",
-                    textfont=dict(color="#FFFFFF", size=14),
+                    textfont=dict(color=_cfg_42["label_color"], size=int(_cfg_42["label_size"])),
                 )
             )
 
@@ -2291,7 +2284,8 @@ if df_visitas is not None:
             template="plotly_dark",
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            height=480,
+            title=dict(text=f"<b>{_cfg_42['title']}</b>"),
+            height=int(_cfg_42["height"]),
             xaxis=dict(title="Porcentaje de Visitas Únicas (%)", range=[0, 100]),
             yaxis=dict(
                 title="Categoría del Panel",
@@ -2299,27 +2293,31 @@ if df_visitas is not None:
                 categoryarray=cats_orden_final[::-1],
             ),
             font=dict(color="white"),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            showlegend=True,
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=1.02,
+                xanchor="right",
+                x=1,
+                font=dict(size=int(_cfg_42["legend_size"])),
+            ),
         )
         st.plotly_chart(fig_bar_cat, use_container_width=True, key="chart_42_promo_categoria")
     else:
-        import numpy as np
-
         np.random.seed(42)
         cats_sim = ["AAA", "AA", "A", "BBB", "BB", "B", "CCC", "CC", "C"]
-        mock_cat_df = pd.DataFrame(
-            {
-                "Categoria": cats_sim,
-                "Entregado": np.random.uniform(10, 30, len(cats_sim)),
-            }
-        )
+        mock_cat_df = pd.DataFrame({
+            "Categoria": cats_sim,
+            "Entregado": np.random.uniform(10, 30, len(cats_sim)),
+        })
         mock_cat_df["No Entregado"] = 100 - mock_cat_df["Entregado"]
 
-        fig_mock_cat = go.Figure()
+        fig_bar_cat = go.Figure()
         for estado_p in ["Entregado", "No Entregado"]:
             vals = mock_cat_df[estado_p].round(1)
             txts = [f"{v:.1f}%" if v >= 4.0 else "" for v in vals]
-            fig_mock_cat.add_trace(
+            fig_bar_cat.add_trace(
                 go.Bar(
                     y=mock_cat_df["Categoria"],
                     x=vals,
@@ -2332,63 +2330,43 @@ if df_visitas is not None:
                     textfont=dict(color="#000000", size=14),
                 )
             )
-
-        fig_mock_cat.update_layout(
+        fig_bar_cat.update_layout(
             barmode="stack",
             template="plotly_dark",
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
             height=480,
             xaxis=dict(title="Porcentaje (%)", range=[0, 100]),
-            yaxis=dict(
-                title="Categoría del Panel",
-                categoryorder="array",
-                categoryarray=cats_sim[::-1],
-            ),
+            yaxis=dict(title="Categoría del Panel", categoryorder="array", categoryarray=cats_sim[::-1]),
             font=dict(color="white"),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
             title="<b>Adherencia Promocional por Categoría de Panel</b>",
         )
-        st.plotly_chart(fig_mock_cat, use_container_width=True, key="chart_42_promo_categoria_mock")
+        st.plotly_chart(fig_bar_cat, use_container_width=True, key="chart_42_promo_categoria_mock")
 
-# ------------------------------------------
-# 4.3. Entrega Promocional según Actitud en la Promoción del Producto
-# ------------------------------------------
+# 5.3. ENTREGA PROMOCIONAL SEGÚN ACTITUD
 st.markdown("### 5.3. Entrega Promocional según Actitud en la Promoción del Producto")
 st.markdown(
     "<span style='color: #B7BCC9;'>Porcentaje de registros/promociones con entrega de elemento promocional frente a sin entrega, según la actitud detectada.</span>",
     unsafe_allow_html=True,
 )
 
+
 def _es_promo_valido_act(val):
     return pd.notna(val) and str(val).strip().lower() not in [
         "", "-", "0", "nan", "none", "no", "sin material", "ninguno", "n/a"
     ]
 
-if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() and col_impacto in df_visitas.columns:
-    # Universo completo de visitas únicas del corte (ej. 5,106)
-    if "df_unique" in locals() and df_unique is not None and len(df_unique) > 0:
-        _visitas_totales_ctx = (
-            int(df_unique[col_visita].nunique())
-            if ("col_visita" in locals() and col_visita and col_visita in df_unique.columns)
-            else len(df_unique)
-        )
-    else:
-        _df_ref = df_filtered if ("df_filtered" in locals() and df_filtered is not None) else df_visitas
-        _visitas_totales_ctx = (
-            int(_df_ref[col_visita].nunique())
-            if ("col_visita" in locals() and col_visita and col_visita in _df_ref.columns)
-            else len(_df_ref)
-        )
 
-    _df_base_act_promo = (
-        df_filtered.copy()
-        if ("df_filtered" in locals() and df_filtered is not None)
-        else df_visitas.copy()
+if len(_df_s5_base) > 0 and col_impacto and col_impacto in _df_s5_base.columns:
+    _visitas_totales_ctx = (
+        int(_df_s5_uniq[col_visita].nunique())
+        if col_visita and col_visita in _df_s5_uniq.columns
+        else len(_df_s5_uniq)
     )
+    _df_base_act_promo = _df_s5_base.copy()
 
-    # Filtrar filas con producto promocionado válido para enfocar en la promoción del producto
-    if "col_prod_visita" in locals() and col_prod_visita and col_prod_visita in _df_base_act_promo.columns:
+    if col_prod_visita and col_prod_visita in _df_base_act_promo.columns:
         _df_prod_ok = _df_base_act_promo[_df_base_act_promo[col_prod_visita].notna()].copy()
         _df_prod_ok["_Prod_Str"] = _df_prod_ok[col_prod_visita].astype(str).str.strip()
         _df_prod_ok = _df_prod_ok[~_df_prod_ok["_Prod_Str"].isin(["", "-", "nan", "none"])]
@@ -2403,7 +2381,7 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
         .replace(["-", "", "nan", "none", "NaN", "NAN"], "Sin sondeo")
     )
 
-    if "col_promo" in locals() and col_promo and col_promo in _df_base_act_promo.columns:
+    if col_promo and col_promo in _df_base_act_promo.columns:
         _df_base_act_promo["_Estado_Promo"] = _df_base_act_promo[col_promo].apply(
             lambda v: "Entregado" if _es_promo_valido_act(v) else "No Entregado"
         )
@@ -2425,7 +2403,6 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
         if _est not in _ct_act_promo.columns:
             _ct_act_promo[_est] = 0.0
 
-    # Ordenar por % Entregado descendente (mayor arriba en barra horizontal)
     _ct_act_promo = (
         _ct_act_promo[["Entregado", "No Entregado"]]
         .sort_values(by="Entregado", ascending=False)
@@ -2433,10 +2410,7 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
     )
 
     _orden_actitudes = _ct_act_promo["_Actitud"].tolist()
-    _colores_promo_act = {
-        "Entregado": "#00CC96",
-        "No Entregado": "#FF2A85",
-    }
+    _colores_promo_act = {"Entregado": "#00CC96", "No Entregado": "#FF2A85"}
 
     fig_act_promo_100 = go.Figure()
     for _est in ["Entregado", "No Entregado"]:
@@ -2485,14 +2459,13 @@ if df_visitas is not None and len(df_visitas) > 0 and "col_impacto" in locals() 
 else:
     st.info("Carga los datos de visitas y asegúrate de contar con la columna de actitud/impacto.")
 
-# ==========================================
-# 4.2.1. Visitas con compromiso (Torta Global + Barras por Representante)
-# ==========================================
+# 5.4. VISITAS CON COMPROMISO
 st.markdown("### 5.4. Visitas con compromiso")
 st.markdown(
     "<span style='color: #B7BCC9;'>Proporción de visitas únicas con al menos un compromiso asignado frente a visitas sin compromiso, y desglose porcentual por representante.</span>",
     unsafe_allow_html=True,
 )
+
 
 def _tiene_compromiso_val(val):
     if pd.isna(val):
@@ -2500,77 +2473,222 @@ def _tiene_compromiso_val(val):
     s = str(val).strip().lower()
     return s not in ["", "-", "0", "no", "sin compromiso", "nan", "none", "null"]
 
-if "df_visitas" in locals() and df_visitas is not None and len(df_visitas) > 0:
-    col_comp = buscar_columna(df_visitas, ["Compromiso", "Compromisos", "Tiene compromiso"])
-    col_tipo_comp = buscar_columna(df_visitas, ["Tipo de compromiso", "Tipo compromiso", "Tipo de Compromiso"])
-    col_id_vis_comp = buscar_columna(
-        df_visitas,
-        ["Cod. visita", "Código visita", "Cod visita", "Id visita", "ID Visita", "Visita única", "Visita"],
+
+col_comp = buscar_columna(_df_s5_base, ["Compromiso", "Compromisos", "Tiene compromiso"])
+col_tipo_comp = buscar_columna(_df_s5_base, ["Tipo de compromiso", "Tipo compromiso", "Tipo de Compromiso"])
+col_id_vis_comp = buscar_columna(
+    _df_s5_base,
+    ["Cod. visita", "Código visita", "Cod visita", "Id visita", "ID Visita", "Visita única", "Visita"],
+)
+col_rep_comp = buscar_columna(_df_s5_base, ["Representante", "Asesor", "Visitador"])
+
+if col_comp and col_comp in _df_s5_base.columns:
+    _df_c_work = _df_s5_base.copy()
+    _df_c_work["_Comp_Bool"] = _df_c_work[col_comp].apply(_tiene_compromiso_val)
+
+    _df_c_uniq = _df_s5_uniq.copy()
+    if col_id_vis_comp and col_id_vis_comp in _df_c_work.columns and col_id_vis_comp in _df_c_uniq.columns:
+        ids_con_comp = set(_df_c_work.loc[_df_c_work["_Comp_Bool"], col_id_vis_comp].dropna())
+        _df_c_uniq["_Comp_Bool"] = _df_c_uniq[col_id_vis_comp].isin(ids_con_comp)
+    elif col_comp in _df_c_uniq.columns:
+        _df_c_uniq["_Comp_Bool"] = _df_c_uniq[col_comp].apply(_tiene_compromiso_val)
+    else:
+        _df_c_uniq["_Comp_Bool"] = False
+
+    _df_c_uniq["Estado_Compromiso"] = _df_c_uniq["_Comp_Bool"].apply(
+        lambda ok: "Con Compromiso" if ok else "Sin Compromiso"
     )
-    col_rep_comp = buscar_columna(df_visitas, ["Representante", "Asesor", "Visitador"])
 
-    _df_base_comp = df_filtered if "df_filtered" in locals() and df_filtered is not None else df_visitas
+    orden_comp = ["Con Compromiso", "Sin Compromiso"]
+    colores_comp = {"Con Compromiso": "#00CC96", "Sin Compromiso": "#FF2A85"}
 
-    if col_comp and col_comp in _df_base_comp.columns:
-        _df_c_work = _df_base_comp.copy()
-        _df_c_work["_Comp_Bool"] = _df_c_work[col_comp].apply(_tiene_compromiso_val)
+    df_comp_counts = (
+        _df_c_uniq["Estado_Compromiso"]
+        .value_counts()
+        .reindex(orden_comp, fill_value=0)
+        .reset_index()
+    )
+    df_comp_counts.columns = ["Estado_Compromiso", "Total"]
 
-        if col_id_vis_comp and col_id_vis_comp in _df_c_work.columns:
-            ids_con_comp = set(_df_c_work.loc[_df_c_work["_Comp_Bool"], col_id_vis_comp].dropna())
-            if "df_unique" in locals() and df_unique is not None and len(df_unique) > 0 and col_id_vis_comp in df_unique.columns:
-                _df_c_uniq = df_unique.copy()
-                _df_c_uniq["_Comp_Bool"] = _df_c_uniq[col_id_vis_comp].isin(ids_con_comp)
-            else:
-                _df_c_uniq = _df_c_work.drop_duplicates(subset=[col_id_vis_comp]).copy()
-                _df_c_uniq["_Comp_Bool"] = _df_c_uniq[col_id_vis_comp].isin(ids_con_comp)
-        else:
-            _df_c_uniq = _df_c_work.copy()
+    _cfg_421_pie = get_chart_cfg("comp_421_pie")
+    fig_comp_pie = px.pie(
+        df_comp_counts,
+        names="Estado_Compromiso",
+        values="Total",
+        hole=0.42,
+        template="plotly_dark",
+        title=f"<b>{_cfg_421_pie['title']}</b>",
+        color="Estado_Compromiso",
+        color_discrete_map=colores_comp,
+        category_orders={"Estado_Compromiso": orden_comp},
+    )
+    fig_comp_pie.update_traces(
+        sort=False,
+        domain=dict(x=[0.0, 0.68], y=[0.08, 0.92]),
+        textposition="inside",
+        textinfo="percent",
+        insidetextorientation="horizontal",
+        direction="clockwise",
+        rotation=90,
+        textfont=dict(color=_cfg_421_pie["label_color"], size=int(_cfg_421_pie["label_size"])),
+        pull=[0.02] * len(df_comp_counts),
+        hovertemplate="<b>%{label}</b><br>Visitas únicas: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
+    )
+    fig_comp_pie.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        height=int(_cfg_421_pie["height"]),
+        font=dict(color="white", size=12),
+        showlegend=True,
+        legend=dict(
+            orientation="v",
+            yanchor="middle",
+            y=0.5,
+            xanchor="left",
+            x=0.72,
+            font=dict(color="white", size=int(_cfg_421_pie["legend_size"])),
+        ),
+        margin=dict(t=55, b=35, l=15, r=20),
+    )
+    st.plotly_chart(fig_comp_pie, use_container_width=True, key="chart_421_visitas_compromiso_pie")
 
-        _df_c_uniq["Estado_Compromiso"] = _df_c_uniq["_Comp_Bool"].apply(
-            lambda ok: "Con Compromiso" if ok else "Sin Compromiso"
+    if col_rep_comp and col_rep_comp in _df_c_uniq.columns:
+        _df_rep_c = _df_c_uniq[_df_c_uniq[col_rep_comp].notna()].copy()
+        _df_rep_c["_Rep_Clean"] = _df_rep_c[col_rep_comp].astype(str).str.strip()
+        _df_rep_c = _df_rep_c[_df_rep_c["_Rep_Clean"] != ""]
+
+        df_rep_comp_grp = (
+            _df_rep_c.groupby("_Rep_Clean", as_index=False)["_Comp_Bool"]
+            .agg(Visitas_Totales="count", Con_Compromiso="sum")
         )
+        df_rep_comp_grp["Sin_Compromiso"] = df_rep_comp_grp["Visitas_Totales"] - df_rep_comp_grp["Con_Compromiso"]
+        df_rep_comp_grp["Pct_Con_Comp"] = (
+            df_rep_comp_grp["Con_Compromiso"] / df_rep_comp_grp["Visitas_Totales"] * 100.0
+        ).round(1)
+        df_rep_comp_grp["Pct_Sin_Comp"] = (100.0 - df_rep_comp_grp["Pct_Con_Comp"]).round(1)
+        df_rep_comp_grp = df_rep_comp_grp.sort_values(
+            by=["Pct_Con_Comp", "Con_Compromiso", "_Rep_Clean"],
+            ascending=[False, False, True],
+        ).reset_index(drop=True)
 
-        orden_comp = ["Con Compromiso", "Sin Compromiso"]
-        colores_comp = {
-            "Con Compromiso": "#00CC96",
-            "Sin Compromiso": "#FF2A85",
-        }
+        orden_reps_comp = df_rep_comp_grp["_Rep_Clean"].tolist()
+        _cfg_421_rep = get_chart_cfg("comp_421_rep")
 
-        df_comp_counts = (
-            _df_c_uniq["Estado_Compromiso"]
-            .value_counts()
-            .reindex(orden_comp, fill_value=0)
-            .reset_index()
+        fig_rep_comp = go.Figure()
+        for estado_lbl, col_pct, col_cnt, color_hex in [
+            ("Con Compromiso", "Pct_Con_Comp", "Con_Compromiso", "#00CC96"),
+            ("Sin Compromiso", "Pct_Sin_Comp", "Sin_Compromiso", "#FF2A85"),
+        ]:
+            vals_pct = df_rep_comp_grp[col_pct]
+            fig_rep_comp.add_trace(
+                go.Bar(
+                    y=df_rep_comp_grp["_Rep_Clean"],
+                    x=vals_pct,
+                    name=estado_lbl,
+                    orientation="h",
+                    marker=dict(color=color_hex),
+                    text=[f"{v:.1f}%" if v >= 5.0 else "" for v in vals_pct],
+                    textposition="inside",
+                    insidetextanchor="middle",
+                    textfont=dict(color=_cfg_421_rep["label_color"], size=int(_cfg_421_rep["label_size"])),
+                    customdata=df_rep_comp_grp[[col_cnt, "Visitas_Totales"]].values,
+                    hovertemplate=(
+                        "<b>%{y}</b><br>"
+                        + estado_lbl
+                        + ": %{customdata[0]:,} de %{customdata[1]:,} visitas (%{x:.1f}%)<extra></extra>"
+                    ),
+                )
+            )
+
+        fig_rep_comp.update_layout(
+            barmode="stack",
+            template="plotly_dark",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            height=max(int(_cfg_421_rep["height"]), len(orden_reps_comp) * 28),
+            xaxis=dict(title="Porcentaje de Visitas por Representante (%)", range=[0, 100]),
+            yaxis=dict(
+                title="Representante",
+                categoryorder="array",
+                categoryarray=orden_reps_comp[::-1],
+            ),
+            font=dict(color="white", size=12),
+            showlegend=True,
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=1.02,
+                xanchor="right",
+                x=1,
+                font=dict(size=int(_cfg_421_rep["legend_size"])),
+            ),
+            margin=dict(t=60, b=45, l=220, r=30),
+            title=f"<b>{_cfg_421_rep['title']}</b>",
         )
-        df_comp_counts.columns = ["Estado_Compromiso", "Total"]
+        st.plotly_chart(fig_rep_comp, use_container_width=True, key="chart_421_compromiso_por_representante")
+else:
+    st.info("💡 No se encontró la columna 'Compromiso' en el archivo de visitas.")
 
-        fig_comp_pie = px.pie(
-            df_comp_counts,
-            names="Estado_Compromiso",
+# 5.5. DISTRIBUCIÓN DE TIPOS DE COMPROMISO
+st.markdown("### 5.5. Distribución de tipos de compromiso")
+st.markdown(
+    "<span style='color: #B7BCC9;'>Distribución general de los tipos de compromiso asignados en las visitas.</span>",
+    unsafe_allow_html=True,
+)
+
+if col_tipo_comp and col_tipo_comp in _df_s5_base.columns:
+    _df_t_work = _df_s5_base.copy()
+    if col_comp and col_comp in _df_t_work.columns:
+        _df_t_work = _df_t_work[_df_t_work[col_comp].apply(_tiene_compromiso_val)].copy()
+
+    _df_t_work["_Tipo_Comp_Clean"] = _df_t_work[col_tipo_comp].fillna("").astype(str).str.strip()
+    _df_t_work = _df_t_work[
+        ~_df_t_work["_Tipo_Comp_Clean"].str.lower().isin(["", "-", "nan", "none", "null", "sin compromiso"])
+    ].copy()
+
+    if col_id_vis_comp and col_id_vis_comp in _df_t_work.columns:
+        _df_t_eval = _df_t_work.sort_values([col_id_vis_comp, "_Tipo_Comp_Clean"]).drop_duplicates(
+            subset=[col_id_vis_comp]
+        )
+    else:
+        _df_t_eval = _df_t_work
+
+    if len(_df_t_eval) > 0:
+        df_tipo_counts = _df_t_eval["_Tipo_Comp_Clean"].value_counts().reset_index()
+        df_tipo_counts.columns = ["Tipo_Compromiso", "Total"]
+
+        paleta_tipo_comp = ["#00CC96", "#FF2A85", "#F39C12", "#7A2CFF", "#00B8D9", "#FF6B6B"]
+        tipos_unicos = df_tipo_counts["Tipo_Compromiso"].tolist()
+        mapa_colores_tipo = {t: paleta_tipo_comp[i % len(paleta_tipo_comp)] for i, t in enumerate(tipos_unicos)}
+
+        _cfg_422 = get_chart_cfg("comp_422_pie")
+        fig_tipo_pie = px.pie(
+            df_tipo_counts,
+            names="Tipo_Compromiso",
             values="Total",
             hole=0.42,
             template="plotly_dark",
-            title="<b>Visitas con compromiso</b>",
-            color="Estado_Compromiso",
-            color_discrete_map=colores_comp,
-            category_orders={"Estado_Compromiso": orden_comp},
+            title=f"<b>{_cfg_422['title']}</b>",
+            color="Tipo_Compromiso",
+            color_discrete_map=mapa_colores_tipo,
+            category_orders={"Tipo_Compromiso": tipos_unicos},
         )
-        fig_comp_pie.update_traces(
+        fig_tipo_pie.update_traces(
             sort=False,
-            domain=dict(x=[0.0, 0.68], y=[0.08, 0.92]),
+            domain=dict(x=[0.0, 0.65], y=[0.08, 0.92]),
             textposition="inside",
             textinfo="percent",
             insidetextorientation="horizontal",
             direction="clockwise",
             rotation=90,
-            textfont=dict(color="white", size=14),
-            pull=[0.02] * len(df_comp_counts),
-            hovertemplate="<b>%{label}</b><br>Visitas únicas: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
+            textfont=dict(color=_cfg_422["label_color"], size=int(_cfg_422["label_size"])),
+            pull=[0.02] * len(df_tipo_counts),
+            hovertemplate="<b>%{label}</b><br>Visitas: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
         )
-        fig_comp_pie.update_layout(
+        fig_tipo_pie.update_layout(
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            height=430,
+            height=int(_cfg_422["height"]),
             font=dict(color="white", size=12),
             showlegend=True,
             legend=dict(
@@ -2578,193 +2696,33 @@ if "df_visitas" in locals() and df_visitas is not None and len(df_visitas) > 0:
                 yanchor="middle",
                 y=0.5,
                 xanchor="left",
-                x=0.72,
-                font=dict(color="white", size=12),
+                x=0.68,
+                font=dict(color="white", size=int(_cfg_422["legend_size"])),
             ),
             margin=dict(t=55, b=35, l=15, r=20),
         )
-        fig_comp_pie = apply_chart_style(fig_comp_pie, "comp_421_pie", show_legend=True)
-        st.plotly_chart(fig_comp_pie, use_container_width=True, key="chart_421_visitas_compromiso_pie")
-
-        if col_rep_comp and col_rep_comp in _df_c_uniq.columns:
-            _df_rep_c = _df_c_uniq[_df_c_uniq[col_rep_comp].notna()].copy()
-            _df_rep_c["_Rep_Clean"] = _df_rep_c[col_rep_comp].astype(str).str.strip()
-            _df_rep_c = _df_rep_c[_df_rep_c["_Rep_Clean"] != ""]
-
-            df_rep_comp_grp = (
-                _df_rep_c.groupby("_Rep_Clean", as_index=False)["_Comp_Bool"]
-                .agg(Visitas_Totales="count", Con_Compromiso="sum")
-            )
-            df_rep_comp_grp["Sin_Compromiso"] = df_rep_comp_grp["Visitas_Totales"] - df_rep_comp_grp["Con_Compromiso"]
-            df_rep_comp_grp["Pct_Con_Comp"] = (
-                df_rep_comp_grp["Con_Compromiso"] / df_rep_comp_grp["Visitas_Totales"] * 100.0
-            ).round(1)
-            df_rep_comp_grp["Pct_Sin_Comp"] = (100.0 - df_rep_comp_grp["Pct_Con_Comp"]).round(1)
-
-            df_rep_comp_grp = df_rep_comp_grp.sort_values(
-                by=["Pct_Con_Comp", "Con_Compromiso", "_Rep_Clean"],
-                ascending=[False, False, True],
-            ).reset_index(drop=True)
-
-            orden_reps_comp = df_rep_comp_grp["_Rep_Clean"].tolist()
-
-            fig_rep_comp = go.Figure()
-            for estado_lbl, col_pct, col_cnt, color_hex in [
-                ("Con Compromiso", "Pct_Con_Comp", "Con_Compromiso", "#00CC96"),
-                ("Sin Compromiso", "Pct_Sin_Comp", "Sin_Compromiso", "#FF2A85"),
-            ]:
-                vals_pct = df_rep_comp_grp[col_pct]
-                fig_rep_comp.add_trace(
-                    go.Bar(
-                        y=df_rep_comp_grp["_Rep_Clean"],
-                        x=vals_pct,
-                        name=estado_lbl,
-                        orientation="h",
-                        marker=dict(color=color_hex),
-                        text=[f"{v:.1f}%" if v >= 5.0 else "" for v in vals_pct],
-                        textposition="inside",
-                        insidetextanchor="middle",
-                        textfont=dict(color="white", size=12),
-                        customdata=df_rep_comp_grp[[col_cnt, "Visitas_Totales"]].values,
-                        hovertemplate=(
-                            "<b>%{y}</b><br>"
-                            + estado_lbl
-                            + ": %{customdata[0]:,} de %{customdata[1]:,} visitas (%{x:.1f}%)<extra></extra>"
-                        ),
-                    )
-                )
-
-            fig_rep_comp.update_layout(
-                barmode="stack",
-                template="plotly_dark",
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                height=max(420, len(orden_reps_comp) * 28),
-                xaxis=dict(title="Porcentaje de Visitas por Representante (%)", range=[0, 100]),
-                yaxis=dict(
-                    title="Representante",
-                    categoryorder="array",
-                    categoryarray=orden_reps_comp[::-1],
-                ),
-                font=dict(color="white", size=12),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                margin=dict(t=60, b=45, l=220, r=30),
-                title="<b>Porcentaje de Visitas con vs. sin Compromiso por Representante</b>",
-            )
-            fig_rep_comp = apply_chart_style(fig_rep_comp, "comp_421_rep", show_legend=True)
-            st.plotly_chart(fig_rep_comp, use_container_width=True, key="chart_421_compromiso_por_representante")
+        st.plotly_chart(fig_tipo_pie, use_container_width=True, key="chart_422_tipos_compromiso_pie")
     else:
-        st.info("💡 No se encontró la columna 'Compromiso' en el archivo de visitas.")
-
-    # ==========================================
-    # 4.2.2. Distribución de tipos de compromiso
-    # ==========================================
-    st.markdown("### 5.5. Distribución de tipos de compromiso")
-    st.markdown(
-        "<span style='color: #B7BCC9;'>Distribución general de los tipos de compromiso asignados en las visitas.</span>",
-        unsafe_allow_html=True,
-    )
-
-    if col_tipo_comp and col_tipo_comp in _df_base_comp.columns:
-        _df_t_work = _df_base_comp.copy()
-        if col_comp and col_comp in _df_t_work.columns:
-            _df_t_work = _df_t_work[_df_t_work[col_comp].apply(_tiene_compromiso_val)].copy()
-
-        _df_t_work["_Tipo_Comp_Clean"] = (
-            _df_t_work[col_tipo_comp]
-            .fillna("")
-            .astype(str)
-            .str.strip()
-        )
-        _df_t_work = _df_t_work[
-            ~_df_t_work["_Tipo_Comp_Clean"].str.lower().isin(["", "-", "nan", "none", "null", "sin compromiso"])
-        ].copy()
-
-        if col_id_vis_comp and col_id_vis_comp in _df_t_work.columns:
-            _df_t_eval = _df_t_work.sort_values([col_id_vis_comp, "_Tipo_Comp_Clean"]).drop_duplicates(
-                subset=[col_id_vis_comp]
-            )
-        else:
-            _df_t_eval = _df_t_work
-
-        if len(_df_t_eval) > 0:
-            df_tipo_counts = (
-                _df_t_eval["_Tipo_Comp_Clean"]
-                .value_counts()
-                .reset_index()
-            )
-            df_tipo_counts.columns = ["Tipo_Compromiso", "Total"]
-
-            paleta_tipo_comp = ["#00CC96", "#FF2A85", "#F39C12", "#7A2CFF", "#00B8D9", "#FF6B6B"]
-            tipos_unicos = df_tipo_counts["Tipo_Compromiso"].tolist()
-            mapa_colores_tipo = {
-                t: paleta_tipo_comp[i % len(paleta_tipo_comp)]
-                for i, t in enumerate(tipos_unicos)
-            }
-
-            fig_tipo_pie = px.pie(
-                df_tipo_counts,
-                names="Tipo_Compromiso",
-                values="Total",
-                hole=0.42,
-                template="plotly_dark",
-                title="<b>Distribución de tipos de compromiso</b>",
-                color="Tipo_Compromiso",
-                color_discrete_map=mapa_colores_tipo,
-                category_orders={"Tipo_Compromiso": tipos_unicos},
-            )
-            fig_tipo_pie.update_traces(
-                sort=False,
-                domain=dict(x=[0.0, 0.65], y=[0.08, 0.92]),
-                textposition="inside",
-                textinfo="percent",
-                insidetextorientation="horizontal",
-                direction="clockwise",
-                rotation=90,
-                textfont=dict(color="white", size=14),
-                pull=[0.02] * len(df_tipo_counts),
-                hovertemplate="<b>%{label}</b><br>Visitas: %{value:,}<br>Porcentaje: %{percent}<extra></extra>",
-            )
-            fig_tipo_pie.update_layout(
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                height=440,
-                font=dict(color="white", size=12),
-                showlegend=True,
-                legend=dict(
-                    orientation="v",
-                    yanchor="middle",
-                    y=0.5,
-                    xanchor="left",
-                    x=0.68,
-                    font=dict(color="white", size=12),
-                ),
-                margin=dict(t=55, b=35, l=15, r=20),
-            )
-            fig_tipo_pie = apply_chart_style(fig_tipo_pie, "comp_422_pie", show_legend=True)
-            st.plotly_chart(fig_tipo_pie, use_container_width=True, key="chart_422_tipos_compromiso_pie")
-        else:
-            st.info("💡 No hay registros con Tipo de compromiso válido para mostrar.")
-    else:
-        st.info("💡 No se encontró la columna 'Tipo de compromiso' en el archivo de visitas.")
+        st.info("💡 No hay registros con Tipo de compromiso válido para mostrar.")
 else:
-    st.info("💡 Carga los datos de visitas para visualizar la sección de compromisos.")
+    st.info("💡 No se encontró la columna 'Tipo de compromiso' en el archivo de visitas.")
 
-
+# ==========================================
+# SECCIÓN 6: DISCIPLINA OPERATIVA Y OPORTUNIDAD DE REPORTE
+# ==========================================
 st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
 st.subheader("6. Disciplina Operativa y Oportunidad de Reporte")
 st.markdown("<span style='color: #B7BCC9;'>Auditoría de oportunidad, frescura y puntualidad en el registro de las visitas en el sistema.</span>", unsafe_allow_html=True)
 st.markdown("---")
-# ------------------------------------------
-# 5.1. Franja horaria
-# ------------------------------------------
+
 st.markdown("### 6.1. Data Freshness")
 st.markdown(
     "<span style='color: #9AA5B1;'>Distribución de visitas únicas según la franja del día en que se reportan: Mañana (6:00 a. m. - 12:00 p. m.), Tarde (12:00 p. m. - 6:00 p. m.) y Noche (después de las 6:00 p. m.).</span>",
     unsafe_allow_html=True,
 )
 
-_df_51 = df_unique.copy() if "df_unique" in locals() and df_unique is not None else None
+fig_51_pie = None
+_df_51 = df_unique.copy() if len(df_unique) > 0 else None
 
 if _df_51 is not None and len(_df_51) > 0:
     col_hora_51 = buscar_columna(
@@ -2780,7 +2738,6 @@ if _df_51 is not None and len(_df_51) > 0:
 
     if col_hora_51 and col_hora_51 in _df_51.columns:
         raw_h = _df_51[col_hora_51]
-        # Si ya viene como datetime.time o Timestamp
         dt_from_time = pd.to_datetime(raw_h.astype(str), format="%H:%M:%S", errors="coerce")
         dt_from_hm = dt_from_time.fillna(pd.to_datetime(raw_h.astype(str), format="%H:%M", errors="coerce"))
         dt_from_any = dt_from_hm.fillna(pd.to_datetime(raw_h, errors="coerce"))
@@ -2813,11 +2770,7 @@ if _df_51 is not None and len(_df_51) > 0:
         )
         df_franja_counts.columns = ["Franja_Horaria", "Total"]
 
-        colores_franja = {
-            "Mañana": "#00CC96",
-            "Tarde": "#F39C12",
-            "Noche": "#FF2A85",
-        }
+        colores_franja = {"Mañana": "#00CC96", "Tarde": "#F39C12", "Noche": "#FF2A85"}
 
         fig_51_pie = px.pie(
             df_franja_counts,
@@ -2848,20 +2801,16 @@ if _df_51 is not None and len(_df_51) > 0:
         st.plotly_chart(fig_51_pie, use_container_width=True)
     else:
         st.info("💡 No se encontró información de hora válida en el archivo de visitas para clasificar las franjas horarias.")
-else:
-    st.info("👈 Carga el **Listado de Visitas** en la barra lateral para visualizar la franja horaria de reporte.")
 
-
-# ------------------------------------------
-# 5.2. Oportunidad de reporte en el sistema
-# ------------------------------------------
 st.markdown("### 6.2. Oportunidad de reporte en el sistema")
 st.markdown(
     "<span style='color: #9AA5B1;'>Proporción de visitas únicas digitadas el mismo día de su realización frente a registros con desfase en días, y cumplimiento por representante.</span>",
     unsafe_allow_html=True,
 )
 
-_df_52 = df_unique.copy() if "df_unique" in locals() and df_unique is not None else None
+fig_52_pie = None
+fig_52_bar = None
+_df_52 = df_unique.copy() if len(df_unique) > 0 else None
 
 if _df_52 is not None and len(_df_52) > 0:
     col_fv_52 = buscar_columna(_df_52, ["Fecha Visita", "Fecha visita", "Fecha de visita", "Fecha"])
@@ -2933,7 +2882,6 @@ if _df_52 is not None and len(_df_52) > 0:
             )
             st.plotly_chart(fig_52_pie, use_container_width=True, key="chart_52_dona")
 
-            # Gráfica complementaria: 100% apilada por representante
             if col_rep_52 and col_rep_52 in df_op_validas.columns:
                 st.markdown("#### Cumplimiento de reporte el mismo día por representante")
                 st.markdown(
@@ -2995,42 +2943,41 @@ if _df_52 is not None and len(_df_52) > 0:
             st.info("💡 No se encontraron fechas válidas para calcular la oportunidad de digitado.")
     else:
         st.info("💡 No se localizaron las columnas 'Fecha Visita' y 'Fecha digitado' en el archivo.")
-else:
-    st.info("👈 Carga el **Listado de Visitas** en la barra lateral para visualizar este indicador.")
 
-import io
-from datetime import datetime
-
+# ==========================================
+# EXPORTACIÓN ESTÁTICA PARA CLIENTE
+# ==========================================
 st.markdown("### Exportar reporte estático para cliente")
 
-_figuras_reporte = [
-    (_nombre, locals()[_var])
-    for _nombre, _var in [
-        ("1. Diagnóstico Global Metodológico (General)", "fig_metodo_dona"),
-        ("1. Adopción de Técnica de Ventas por Representante", "fig_metodo"),
-        ("2. Distribución Global de Niveles SMART", "fig_smart_pie"),
-        ("2. Niveles SMART en Objetivos (%) por Representante", "fig_smart_rep"),
-        ("2.1. Índice de Copy-Paste en Objetivos (%) por Representante", "fig_bar_copia"),
-        ("3.1. Impactos por Producto", "fig_pie_prod"),
-        ("3.2. Porcentaje de Uso de Ayudas Visuales por Línea (%)", "fig_av_linea"),
-        ("3.3. Top Impactos Promocionales: Realizados vs Esperados", "fig_bar_imp"),
-        ("4. Actitud del Médico (General)", "fig_pie_actitud"),
-        ("4. Nivel de Adopción (Panel Actual)", "fig_pie_adop"),
-        ("4.1. Distribución Porcentual de Actitud por Producto", "fig_stack_100"),
-        ("5.1. Cobertura de Elementos Promocionales en Visitas", "fig_promo_pie"),
-        ("5.2. Entrega Promocional por Categoría del Panel", "fig_bar_cat"),
-        ("5.3. Entrega Promocional según Actitud en la Promoción", "fig_act_promo_100"),
-        ("5.4. Visitas con Compromiso (General)", "fig_comp_pie"),
-        ("5.4. Porcentaje de Visitas con vs. sin Compromiso por Representante", "fig_rep_comp"),
-        ("5.5. Distribución de Tipos de Compromiso", "fig_tipo_pie"),
-        ("6.1. Data Freshness (Franja Horaria de Reporte)", "fig_51_pie"),
-        ("6.2. Oportunidad de Reporte (General)", "fig_52_pie"),
-        ("6.2. Oportunidad de Reporte por Representante", "fig_52_bar"),
-    ]
-    if _var in locals() and locals()[_var] is not None and hasattr(locals()[_var], "to_html")
+_candidatas_reporte = [
+    ("1. Diagnóstico Global Metodológico (General)", locals().get("fig_metodo_dona")),
+    ("1. Adopción de Técnica de Ventas por Representante", locals().get("fig_metodo")),
+    ("2. Distribución Global de Niveles SMART", locals().get("fig_smart_pie")),
+    ("2. Niveles SMART en Objetivos (%) por Representante", locals().get("fig_smart_rep")),
+    ("2.1. Índice de Copy-Paste en Objetivos (%) por Representante", locals().get("fig_bar_copia")),
+    ("3.1. Impactos por Producto", fig_pie_prod),
+    ("3.2. Porcentaje de Uso de Ayudas Visuales por Línea (%)", fig_av_linea),
+    ("3.3. Top Impactos Promocionales: Realizados vs Esperados", fig_bar_imp),
+    ("4. Actitud del Médico (General)", fig_pie_actitud),
+    ("4. Nivel de Adopción (Panel Actual)", fig_pie_adop),
+    ("4.1. Distribución Porcentual de Actitud por Producto", fig_stack_100),
+    ("5.1. Cobertura de Elementos Promocionales en Visitas", fig_promo_pie),
+    ("5.2. Entrega Promocional por Categoría del Panel", fig_bar_cat),
+    ("5.3. Entrega Promocional según Actitud en la Promoción", fig_act_promo_100),
+    ("5.4. Visitas con Compromiso (General)", fig_comp_pie),
+    ("5.4. Porcentaje de Visitas con vs. sin Compromiso por Representante", fig_rep_comp),
+    ("5.5. Distribución de Tipos de Compromiso", fig_tipo_pie),
+    ("6.1. Data Freshness (Franja Horaria de Reporte)", fig_51_pie),
+    ("6.2. Oportunidad de Reporte (General)", fig_52_pie),
+    ("6.2. Oportunidad de Reporte por Representante", fig_52_bar),
 ]
 
-# Respaldo: si alguna figura tiene otro nombre que empiece por 'fig', la captura igual
+_figuras_reporte = [
+    (_nombre, _fig_obj)
+    for _nombre, _fig_obj in _candidatas_reporte
+    if _fig_obj is not None and hasattr(_fig_obj, "to_html")
+]
+
 _nombres_ya_incluidos = {id(_f) for _, _f in _figuras_reporte}
 for _var_name, _var_val in list(locals().items()):
     if (
@@ -3046,7 +2993,6 @@ if _figuras_reporte:
     _bloques_html = []
 
     for _idx, (_titulo_fig, _fig_obj) in enumerate(_figuras_reporte):
-        # En la primera gráfica incluimos plotly.js completo; en las demás lo omitimos para que el archivo no pese de más
         _incluir_js = "inline" if _idx == 0 else False
         _div_html = _fig_obj.to_html(
             full_html=False,
@@ -3137,4 +3083,4 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
-Analizando
+Se procesó y analizó mediante código
