@@ -308,8 +308,31 @@ st.markdown(
     """
     <style>
         #MainMenu {visibility: hidden;}
-        header[data-testid="stHeader"] {background: transparent !important;}
-        [data-testid="stToolbar"] {display: none;}
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+            visibility: visible !important;
+            display: block !important;
+            z-index: 999999 !important;
+        }
+        [data-testid="stToolbar"] {
+            visibility: hidden !important;
+        }
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="collapsedControl"] {
+            visibility: visible !important;
+            display: flex !important;
+            opacity: 1 !important;
+            color: #FF2D8F !important;
+            background-color: #1B2440 !important;
+            border: 1px solid #FF2D8F !important;
+            border-radius: 8px !important;
+            z-index: 999999 !important;
+        }
+        [data-testid="stSidebarCollapsedControl"] svg,
+        [data-testid="collapsedControl"] svg {
+            fill: #FF2D8F !important;
+            color: #FF2D8F !important;
+        }
         [data-testid="stDecoration"] {display: none;}
         footer {visibility: hidden;}
         .viewerBadge_container__1QSob {display: none;}
