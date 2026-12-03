@@ -3083,4 +3083,3 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
-Se procesó y analizó mediante código
