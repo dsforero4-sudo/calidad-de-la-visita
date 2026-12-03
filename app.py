@@ -411,9 +411,6 @@ st.markdown(
             <h1 class="ph-title">Evaluación de la Calidad de la Visita - Pharmadvisor</h1>
             <span style="color: #B7BCC9; font-size: 13px;">Auditoría Integral en 6 Secciones | Metodología Comercial y Técnica de Ventas</span>
         </div>
-        <div style="text-align: right;">
-            <span style="color: #FF2D8F; font-weight: bold; font-size: 20px;">Pharm<span style="color: #3DD6FF;">Advisor</span></span>
-        </div>
     </div>
     """, 
     unsafe_allow_html=True
