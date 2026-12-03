@@ -308,7 +308,7 @@ st.markdown(
     """
     <style>
         #MainMenu {visibility: hidden;}
-        header[data-testid="stHeader"] {display: none;}
+        header[data-testid="stHeader"] {background: transparent !important;}
         [data-testid="stToolbar"] {display: none;}
         [data-testid="stDecoration"] {display: none;}
         footer {visibility: hidden;}
