@@ -150,6 +150,7 @@ def apply_chart_style(fig, chart_id: str, show_legend: bool = True, bold_title: 
 
 
 def render_chart_admin_panel():
+    return
     init_chart_admin()
     with st.expander("⚙️ Administrador de Gráficas (Título, Fuente, Color y Orden)", expanded=False):
         tab_estilo, tab_orden = st.tabs(["🎨 Estilo por Gráfica", "↕️ Orden y Visibilidad"])
@@ -440,60 +441,52 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-def obtener_carpetas_clientes(base_dir="clientes"):
-    """Busca subcarpetas dentro de `base_dir` (o en la raíz si no existe aún)."""
-    carpetas = []
-    if os.path.isdir(base_dir):
-        for nombre in sorted(os.listdir(base_dir)):
-            ruta = os.path.join(base_dir, nombre)
-            if os.path.isdir(ruta) and not nombre.startswith(".") and not nombre.startswith("__"):
-                carpetas.append(ruta)
-    return carpetas
-
-
-def localizar_archivo_cliente(carpeta_cliente, tipos_posibles, palabras_clave):
-    """
-    Busca un archivo .xlsx dentro de `carpeta_cliente` por nombre estándar
-    (ej. visitas.xlsx, impactos.xlsx, ayudas_visuales.xlsx, panel.xlsx) o por palabra clave.
-    """
-    if not carpeta_cliente or not os.path.isdir(carpeta_cliente):
-        return None
-    archivos_xlsx = [
-        f for f in sorted(os.listdir(carpeta_cliente))
-        if f.lower().endswith(".xlsx") and not f.startswith("~$")
-    ]
-    if not archivos_xlsx:
-        return None
-
-    for candidato in tipos_posibles:
-        for f in archivos_xlsx:
-            if f.lower() == candidato.lower():
-                return os.path.join(carpeta_cliente, f)
-
-    for kw in palabras_clave:
-        for f in archivos_xlsx:
-            if kw.lower() in f.lower():
-                return os.path.join(carpeta_cliente, f)
-
+def buscar_columna(df, posibles_nombres):
+    cols_lower = {str(c).lower().strip(): c for c in df.columns}
+    for p in posibles_nombres:
+        if p.lower().strip() in cols_lower:
+            return cols_lower[p.lower().strip()]
     return None
 
 
-st.sidebar.subheader("1. Selección de Cliente")
+# Barra superior: Selector de Cliente y Filtros Principales
+st.markdown(
+    """
+    <div style="
+        background-color: #151C2E;
+        border: 1px solid rgba(61, 214, 255, 0.25);
+        border-left: 4px solid #3DD6FF;
+        border-radius: 10px;
+        padding: 12px 18px 6px 18px;
+        margin-bottom: 14px;
+    ">
+        <div style="color: #3DD6FF; font-size: 13px; font-weight: 700; letter-spacing: 0.4px;">
+            FILTROS GENERALES Y SELECCIÓN DE CLIENTE
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
 carpetas_clientes = obtener_carpetas_clientes("clientes")
-cliente_seleccionado = None
-carpeta_cliente_activa = None
+nombres_clientes = [os.path.basename(p) for p in carpetas_clientes] if carpetas_clientes else []
 
-if carpetas_clientes:
-    nombres_clientes = [os.path.basename(p) for p in carpetas_clientes]
-    cliente_seleccionado = st.sidebar.selectbox(
-        "Cliente / Carpeta",
-        options=nombres_clientes,
-        key="select_cliente_carpeta",
-    )
-    carpeta_cliente_activa = os.path.join("clientes", cliente_seleccionado)
-else:
-    st.sidebar.info("Crea carpetas dentro de `clientes/<nombre_cliente>/` en el repo con sus `.xlsx`.")
+top_c1, top_c2, top_c3, top_c4, top_c5 = st.columns([1.2, 1.3, 1.3, 1.5, 1.2])
 
+with top_c1:
+    if nombres_clientes:
+        cliente_seleccionado = st.selectbox(
+            "Cliente",
+            options=nombres_clientes,
+            key="select_cliente_carpeta_top",
+        )
+        carpeta_cliente_activa = os.path.join("clientes", cliente_seleccionado)
+    else:
+        cliente_seleccionado = None
+        carpeta_cliente_activa = None
+        st.selectbox("Cliente", options=["Sin carpetas en clientes/"], disabled=True, key="select_cliente_empty")
+
+# Respaldo opcional de carga manual en sidebar
 modo_carga_manual = st.sidebar.checkbox(
     "Mostrar carga manual de archivos (.xlsx)",
     value=False,
@@ -511,8 +504,6 @@ if modo_carga_manual:
     uploaded_impactos = st.sidebar.file_uploader("Cargar Impactos Promocionales (.xlsx)", type=["xlsx"], key="impactos_validador")
     uploaded_av = st.sidebar.file_uploader("Cargar Ayudas Visuales (.xlsx)", type=["xlsx"], key="av_validador")
     uploaded_panel = st.sidebar.file_uploader("Cargar Panel / Contactos (.xlsx)", type=["xlsx"], key="panel_validador")
-
-btn_generar = st.sidebar.button("🚀 Generar / Actualizar Auditoría", use_container_width=True)
 
 repo_visitas_path = localizar_archivo_cliente(
     carpeta_cliente_activa,
@@ -537,7 +528,6 @@ repo_panel_path = localizar_archivo_cliente(
 
 df_visitas = None
 df_impactos = None
-
 fuente_visitas = uploaded_file if uploaded_file is not None else repo_visitas_path
 
 if fuente_visitas is not None:
@@ -545,36 +535,35 @@ if fuente_visitas is not None:
         if hasattr(fuente_visitas, "seek"):
             fuente_visitas.seek(0)
         xls = pd.ExcelFile(fuente_visitas)
-        hoja_seleccionada = st.sidebar.selectbox(
-            "Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel"
-        )
+        hoja_default = xls.sheet_names[0]
+        if len(xls.sheet_names) > 1:
+            hoja_seleccionada = st.sidebar.selectbox(
+                "Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel"
+            )
+        else:
+            hoja_seleccionada = hoja_default
         if hasattr(fuente_visitas, "seek"):
             fuente_visitas.seek(0)
         df_visitas = pd.read_excel(fuente_visitas, sheet_name=hoja_seleccionada)
         df_visitas.columns = [str(c).strip() for c in df_visitas.columns]
-        origen_lbl = "manual" if uploaded_file is not None else f"carpeta '{cliente_seleccionado}'"
-        st.sidebar.success(f"Visitas cargadas desde {origen_lbl} ({len(df_visitas):,} registros)")
     except Exception as e:
-        st.sidebar.error(f"Error al leer archivo de visitas: {e}")
+        st.error(f"Error al leer archivo de visitas: {e}")
 
 elif os.path.exists("listado_visitas_2026-09-07_11-44-08.xlsx"):
     try:
         default_path = "listado_visitas_2026-09-07_11-44-08.xlsx"
         xls = pd.ExcelFile(default_path)
-        hoja_seleccionada = st.sidebar.selectbox(
-            "Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel"
-        )
+        hoja_seleccionada = xls.sheet_names[0]
         df_visitas = pd.read_excel(default_path, sheet_name=hoja_seleccionada)
         df_visitas.columns = [str(c).strip() for c in df_visitas.columns]
-        st.sidebar.success(f"Visitas locales cargadas ({len(df_visitas):,} registros)")
     except Exception as e:
-        st.sidebar.error(f"Error al leer archivo local: {e}")
+        st.error(f"Error al leer archivo local: {e}")
 
 if df_visitas is None:
     data_dummy = {
         "Cod. visita": [1, 2, 3, 4],
         "Representante": ["Representante A", "Representante A", "Representante B", "Representante B"],
-        "Región": ["Nacional", "Nacional", "Nacional", "Nacional"],
+        "Distrito": ["Nacional", "Nacional", "Nacional", "Nacional"],
         "Ciclo": ["Ciclo 1", "Ciclo 1", "Ciclo 1", "Ciclo 1"],
         "Línea": ["General", "General", "General", "General"],
         "Fecha": ["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04"],
@@ -594,18 +583,8 @@ if df_visitas is None:
         ],
     }
     df_visitas = pd.DataFrame(data_dummy)
-    st.sidebar.info("ℹ️ Usando datos de respaldo demostrativos.")
 
-
-def buscar_columna(df, posibles_nombres):
-    cols_lower = {str(c).lower().strip(): c for c in df.columns}
-    for p in posibles_nombres:
-        if p.lower().strip() in cols_lower:
-            return cols_lower[p.lower().strip()]
-    return None
-
-
-col_reg = buscar_columna(df_visitas, ["Región", "Region", "Coordinación", "Coordinacion", "Distrito", "Zona"])
+col_reg = buscar_columna(df_visitas, ["Distrito", "Distritos", "Región", "Region", "Coordinación", "Coordinacion", "Zona"])
 col_ciclo = buscar_columna(df_visitas, ["Ciclo", "Periodo", "Mes"])
 col_lin = buscar_columna(df_visitas, ["Línea", "Linea", "Estrategia"])
 col_rep = buscar_columna(df_visitas, ["Representante", "Asesor", "Ejecutivo"])
@@ -621,8 +600,8 @@ if not col_visita:
 if not col_rep:
     col_rep = df_visitas.columns[0]
 if not col_reg:
-    df_visitas["Región_Default"] = "Nacional"
-    col_reg = "Región_Default"
+    df_visitas["Distrito_Default"] = "Nacional"
+    col_reg = "Distrito_Default"
 if not col_ciclo:
     df_visitas["Ciclo_Default"] = "Ciclo Único"
     col_ciclo = "Ciclo_Default"
@@ -636,24 +615,26 @@ if not col_obj:
     df_visitas["Objetivo"] = "-"
     col_obj = "Objetivo"
 
-st.sidebar.markdown("---")
-st.sidebar.subheader("3. Filtros en Cascada")
+lineas = sorted(df_visitas[col_lin].dropna().unique()) if col_lin else []
+with top_c2:
+    selected_lineas = st.multiselect("Línea", options=lineas, default=lineas, key="filtro_lin_top")
+df_f1 = df_visitas[df_visitas[col_lin].isin(selected_lineas)] if col_lin and selected_lineas else df_visitas
 
-regiones = sorted(df_visitas[col_reg].dropna().unique()) if col_reg else []
-selected_regiones = st.sidebar.multiselect("Región / Coordinación", options=regiones, default=regiones, key="filtro_reg")
-df_f1 = df_visitas[df_visitas[col_reg].isin(selected_regiones)] if col_reg and selected_regiones else df_visitas
+distritos = sorted(df_f1[col_reg].dropna().unique()) if col_reg else []
+with top_c3:
+    selected_regiones = st.multiselect("Distritos", options=distritos, default=distritos, key="filtro_reg_top")
+df_f2 = df_f1[df_f1[col_reg].isin(selected_regiones)] if col_reg and selected_regiones else df_f1
 
-ciclos = sorted(df_f1[col_ciclo].dropna().unique()) if col_ciclo else []
-selected_ciclos = st.sidebar.multiselect("Ciclo", options=ciclos, default=ciclos, key="filtro_ciclo")
-df_f2 = df_f1[df_f1[col_ciclo].isin(selected_ciclos)] if ciclos and selected_ciclos else df_f1
+representantes = sorted(df_f2[col_rep].dropna().unique()) if col_rep else []
+with top_c4:
+    selected_reps = st.multiselect("Representante", options=representantes, default=representantes, key="filtro_rep_top")
+df_f3 = df_f2[df_f2[col_rep].isin(selected_reps)] if col_rep and selected_reps else df_f2
 
-lineas = sorted(df_f2[col_lin].dropna().unique()) if col_lin else []
-selected_lineas = st.sidebar.multiselect("Línea Estratégica", options=lineas, default=lineas, key="filtro_lin")
-df_filtered = df_f2[df_f2[col_lin].isin(selected_lineas)] if col_lin and selected_lineas else df_f2
+ciclos = sorted(df_f3[col_ciclo].dropna().unique()) if col_ciclo else []
+with top_c5:
+    selected_ciclos = st.multiselect("Ciclo", options=ciclos, default=ciclos, key="filtro_ciclo_top")
+df_filtered = df_f3[df_f3[col_ciclo].isin(selected_ciclos)] if col_ciclo and selected_ciclos else df_f3
 
-representantes = sorted(df_filtered[col_rep].dropna().unique()) if col_rep else []
-selected_reps = st.sidebar.multiselect("Representante", options=representantes, default=representantes, key="filtro_rep")
-df_filtered = df_filtered[df_filtered[col_rep].isin(selected_reps)] if col_rep and selected_reps else df_filtered
 df_unique = df_filtered.drop_duplicates(subset=[col_visita]).copy()
 
 # ==========================================
