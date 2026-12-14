@@ -440,6 +440,44 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+def obtener_carpetas_clientes(base_dir="clientes"):
+    """Busca subcarpetas dentro de `base_dir` (o en la raíz si no existe aún)."""
+    carpetas = []
+    if os.path.isdir(base_dir):
+        for nombre in sorted(os.listdir(base_dir)):
+            ruta = os.path.join(base_dir, nombre)
+            if os.path.isdir(ruta) and not nombre.startswith(".") and not nombre.startswith("__"):
+                carpetas.append(ruta)
+    return carpetas
+
+
+def localizar_archivo_cliente(carpeta_cliente, tipos_posibles, palabras_clave):
+    """
+    Busca un archivo .xlsx dentro de `carpeta_cliente` por nombre estándar
+    (ej. visitas.xlsx, impactos.xlsx, ayudas_visuales.xlsx, panel.xlsx) o por palabra clave.
+    """
+    if not carpeta_cliente or not os.path.isdir(carpeta_cliente):
+        return None
+    archivos_xlsx = [
+        f for f in sorted(os.listdir(carpeta_cliente))
+        if f.lower().endswith(".xlsx") and not f.startswith("~$")
+    ]
+    if not archivos_xlsx:
+        return None
+
+    for candidato in tipos_posibles:
+        for f in archivos_xlsx:
+            if f.lower() == candidato.lower():
+                return os.path.join(carpeta_cliente, f)
+
+    for kw in palabras_clave:
+        for f in archivos_xlsx:
+            if kw.lower() in f.lower():
+                return os.path.join(carpeta_cliente, f)
+
+    return None
+
+
 st.sidebar.subheader("1. Selección de Cliente")
 carpetas_clientes = obtener_carpetas_clientes("clientes")
 cliente_seleccionado = None
@@ -557,44 +595,6 @@ if df_visitas is None:
     }
     df_visitas = pd.DataFrame(data_dummy)
     st.sidebar.info("ℹ️ Usando datos de respaldo demostrativos.")
-
-
-def obtener_carpetas_clientes(base_dir="clientes"):
-    """Busca subcarpetas dentro de `base_dir` (o en la raíz si no existe aún)."""
-    carpetas = []
-    if os.path.isdir(base_dir):
-        for nombre in sorted(os.listdir(base_dir)):
-            ruta = os.path.join(base_dir, nombre)
-            if os.path.isdir(ruta) and not nombre.startswith(".") and not nombre.startswith("__"):
-                carpetas.append(ruta)
-    return carpetas
-
-
-def localizar_archivo_cliente(carpeta_cliente, tipos_posibles, palabras_clave):
-    """
-    Busca un archivo .xlsx dentro de `carpeta_cliente` por nombre estándar
-    (ej. visitas.xlsx, impactos.xlsx, ayudas_visuales.xlsx, panel.xlsx) o por palabra clave.
-    """
-    if not carpeta_cliente or not os.path.isdir(carpeta_cliente):
-        return None
-    archivos_xlsx = [
-        f for f in sorted(os.listdir(carpeta_cliente))
-        if f.lower().endswith(".xlsx") and not f.startswith("~$")
-    ]
-    if not archivos_xlsx:
-        return None
-
-    for candidato in tipos_posibles:
-        for f in archivos_xlsx:
-            if f.lower() == candidato.lower():
-                return os.path.join(carpeta_cliente, f)
-
-    for kw in palabras_clave:
-        for f in archivos_xlsx:
-            if kw.lower() in f.lower():
-                return os.path.join(carpeta_cliente, f)
-
-    return None
 
 
 def buscar_columna(df, posibles_nombres):
