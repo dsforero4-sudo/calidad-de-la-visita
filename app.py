@@ -440,28 +440,82 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.sidebar.subheader("1. Carga de Reportes")
-uploaded_file = st.sidebar.file_uploader("Cargar Listado de Visitas (.xlsx)", type=["xlsx"], key="visitas_validador")
-uploaded_impactos = st.sidebar.file_uploader("Cargar Impactos Promocionales (.xlsx)", type=["xlsx"], key="impactos_validador")
-uploaded_av = st.sidebar.file_uploader("Cargar Ayudas Visuales (.xlsx)", type=["xlsx"], key="av_validador")
-uploaded_panel = st.sidebar.file_uploader("Cargar Panel / Contactos (.xlsx)", type=["xlsx"], key="panel_validador")
+st.sidebar.subheader("1. Selección de Cliente")
+carpetas_clientes = obtener_carpetas_clientes("clientes")
+cliente_seleccionado = None
+carpeta_cliente_activa = None
+
+if carpetas_clientes:
+    nombres_clientes = [os.path.basename(p) for p in carpetas_clientes]
+    cliente_seleccionado = st.sidebar.selectbox(
+        "Cliente / Carpeta",
+        options=nombres_clientes,
+        key="select_cliente_carpeta",
+    )
+    carpeta_cliente_activa = os.path.join("clientes", cliente_seleccionado)
+else:
+    st.sidebar.info("Crea carpetas dentro de `clientes/<nombre_cliente>/` en el repo con sus `.xlsx`.")
+
+modo_carga_manual = st.sidebar.checkbox(
+    "Mostrar carga manual de archivos (.xlsx)",
+    value=False,
+    key="toggle_carga_manual_xlsx",
+)
+
+uploaded_file = None
+uploaded_impactos = None
+uploaded_av = None
+uploaded_panel = None
+
+if modo_carga_manual:
+    st.sidebar.markdown("**Carga manual (respaldo)**")
+    uploaded_file = st.sidebar.file_uploader("Cargar Listado de Visitas (.xlsx)", type=["xlsx"], key="visitas_validador")
+    uploaded_impactos = st.sidebar.file_uploader("Cargar Impactos Promocionales (.xlsx)", type=["xlsx"], key="impactos_validador")
+    uploaded_av = st.sidebar.file_uploader("Cargar Ayudas Visuales (.xlsx)", type=["xlsx"], key="av_validador")
+    uploaded_panel = st.sidebar.file_uploader("Cargar Panel / Contactos (.xlsx)", type=["xlsx"], key="panel_validador")
 
 btn_generar = st.sidebar.button("🚀 Generar / Actualizar Auditoría", use_container_width=True)
+
+repo_visitas_path = localizar_archivo_cliente(
+    carpeta_cliente_activa,
+    ["visitas.xlsx", "listado_visitas.xlsx"],
+    ["visita", "listado"],
+)
+repo_impactos_path = localizar_archivo_cliente(
+    carpeta_cliente_activa,
+    ["impactos.xlsx", "impactos_promocionales.xlsx"],
+    ["impacto", "promocion"],
+)
+repo_av_path = localizar_archivo_cliente(
+    carpeta_cliente_activa,
+    ["ayudas_visuales.xlsx", "av.xlsx"],
+    ["ayuda", "visual", "av"],
+)
+repo_panel_path = localizar_archivo_cliente(
+    carpeta_cliente_activa,
+    ["panel.xlsx", "contactos.xlsx"],
+    ["panel", "contacto", "medico", "médico"],
+)
 
 df_visitas = None
 df_impactos = None
 
-if uploaded_file is not None:
+fuente_visitas = uploaded_file if uploaded_file is not None else repo_visitas_path
+
+if fuente_visitas is not None:
     try:
-        uploaded_file.seek(0)
-        xls = pd.ExcelFile(uploaded_file)
+        if hasattr(fuente_visitas, "seek"):
+            fuente_visitas.seek(0)
+        xls = pd.ExcelFile(fuente_visitas)
         hoja_seleccionada = st.sidebar.selectbox(
             "Seleccione la Hoja de Visitas", options=xls.sheet_names, key="select_hoja_excel"
         )
-        uploaded_file.seek(0)
-        df_visitas = pd.read_excel(uploaded_file, sheet_name=hoja_seleccionada)
+        if hasattr(fuente_visitas, "seek"):
+            fuente_visitas.seek(0)
+        df_visitas = pd.read_excel(fuente_visitas, sheet_name=hoja_seleccionada)
         df_visitas.columns = [str(c).strip() for c in df_visitas.columns]
-        st.sidebar.success(f"Visitas cargadas ({len(df_visitas):,} registros)")
+        origen_lbl = "manual" if uploaded_file is not None else f"carpeta '{cliente_seleccionado}'"
+        st.sidebar.success(f"Visitas cargadas desde {origen_lbl} ({len(df_visitas):,} registros)")
     except Exception as e:
         st.sidebar.error(f"Error al leer archivo de visitas: {e}")
 
@@ -503,6 +557,44 @@ if df_visitas is None:
     }
     df_visitas = pd.DataFrame(data_dummy)
     st.sidebar.info("ℹ️ Usando datos de respaldo demostrativos.")
+
+
+def obtener_carpetas_clientes(base_dir="clientes"):
+    """Busca subcarpetas dentro de `base_dir` (o en la raíz si no existe aún)."""
+    carpetas = []
+    if os.path.isdir(base_dir):
+        for nombre in sorted(os.listdir(base_dir)):
+            ruta = os.path.join(base_dir, nombre)
+            if os.path.isdir(ruta) and not nombre.startswith(".") and not nombre.startswith("__"):
+                carpetas.append(ruta)
+    return carpetas
+
+
+def localizar_archivo_cliente(carpeta_cliente, tipos_posibles, palabras_clave):
+    """
+    Busca un archivo .xlsx dentro de `carpeta_cliente` por nombre estándar
+    (ej. visitas.xlsx, impactos.xlsx, ayudas_visuales.xlsx, panel.xlsx) o por palabra clave.
+    """
+    if not carpeta_cliente or not os.path.isdir(carpeta_cliente):
+        return None
+    archivos_xlsx = [
+        f for f in sorted(os.listdir(carpeta_cliente))
+        if f.lower().endswith(".xlsx") and not f.startswith("~$")
+    ]
+    if not archivos_xlsx:
+        return None
+
+    for candidato in tipos_posibles:
+        for f in archivos_xlsx:
+            if f.lower() == candidato.lower():
+                return os.path.join(carpeta_cliente, f)
+
+    for kw in palabras_clave:
+        for f in archivos_xlsx:
+            if kw.lower() in f.lower():
+                return os.path.join(carpeta_cliente, f)
+
+    return None
 
 
 def buscar_columna(df, posibles_nombres):
@@ -1331,10 +1423,13 @@ def render_bloque_2_beneficios():
     _df_imp = globals().get("df_impactos", None)
 
     def _buscar_archivo_av_en_disco():
+        _repo_av = globals().get("repo_av_path", None)
+        if _repo_av and os.path.exists(_repo_av):
+            return _repo_av
         if os.path.exists("Ayudas_visuales.xlsx"):
             return "Ayudas_visuales.xlsx"
         for root, _, files in os.walk("."):
-            if ".git" in root or "__pycache__" in root:
+            if ".git" in root or "__pycache__" in root or "clientes" in root:
                 continue
             for f in files:
                 fl = f.lower()
@@ -1393,10 +1488,13 @@ def render_bloque_2_beneficios():
         unsafe_allow_html=True,
     )
 
+    _repo_imp = globals().get("repo_impactos_path", None)
     path_imp = _up_imp if _up_imp is not None else (
-        "Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx"
-        if os.path.exists("Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx")
-        else None
+        _repo_imp if (_repo_imp and os.path.exists(_repo_imp)) else (
+            "Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx"
+            if os.path.exists("Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx")
+            else None
+        )
     )
 
     if path_imp is not None:
@@ -1854,9 +1952,11 @@ if col_impacto and col_impacto in _df_s4_base.columns:
 
     with col_t2:
         path_panel = uploaded_panel if uploaded_panel is not None else (
-            "Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx"
-            if os.path.exists("Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx")
-            else None
+            repo_panel_path if (repo_panel_path and os.path.exists(repo_panel_path)) else (
+                "Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx"
+                if os.path.exists("Consulta_Detallada_de_Contactos_V2_para_Médicos_2026-11-10_11_41_45.xlsx")
+                else None
+            )
         )
 
         df_panel_loaded = None
@@ -1980,9 +2080,11 @@ if col_impacto and col_impacto in _df_s4_base.columns:
         df_pivot = df_pivot.reset_index()
 
         path_imp = uploaded_impactos if uploaded_impactos is not None else (
-            "Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx"
-            if os.path.exists("Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx")
-            else None
+            repo_impactos_path if (repo_impactos_path and os.path.exists(repo_impactos_path)) else (
+                "Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx"
+                if os.path.exists("Impactos-Promocionales-V2_eadvising_2026-09-21_174401.xlsx")
+                else None
+            )
         )
 
         if path_imp is not None:
@@ -3106,3 +3208,4 @@ if _figuras_reporte:
     )
 else:
     st.info("Carga los reportes correspondientes para generar el HTML para el cliente.")
+Procesados y analizados en código
